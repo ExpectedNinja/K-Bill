@@ -1923,6 +1923,8 @@ fun AppUpdateDialog(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var isChecking by remember { mutableStateOf(false) }
+    var isDownloading by remember { mutableStateOf(false) }
+    var downloadProgress by remember { mutableStateOf(0) }
     var updateInfo by remember(preloadedUpdate) { mutableStateOf(preloadedUpdate) }
     var statusMessage by remember(preloadedUpdate) {
         mutableStateOf(
@@ -1969,18 +1971,29 @@ fun AppUpdateDialog(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
+                if (isDownloading) {
+                    Text("Downloading APK... $downloadProgress%", style = MaterialTheme.typography.labelMedium, color = CyanPrimary)
+                }
             }
         },
         confirmButton = {
             val info = updateInfo
             if (info != null && info.available) {
                 Button(
+                    enabled = !isDownloading,
                     onClick = {
-                        AppUpdater.openUpdateInBrowser(context, info.apkUrl)
-                        onDismiss()
+                        scope.launch {
+                            isDownloading = true
+                            errorMessage = null
+                            val res = AppUpdater.downloadAndInstallApk(context, info.apkUrl) { pct ->
+                                downloadProgress = pct
+                            }
+                            isDownloading = false
+                            res.onFailure { errorMessage = it.message ?: "Install failed" }
+                        }
                     }
                 ) {
-                    Text("Download Update")
+                    Text(if (isDownloading) "Downloading..." else "Download & Install")
                 }
             } else {
                 Button(
