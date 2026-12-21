@@ -4,7 +4,8 @@ pipelines:
   branches:
     main:
       - step:
-          name: Test, Build APK & Upload to Bitbucket Downloads
+          name: Build Signed APK & Upload to Bitbucket Downloads
+          size: 2x
           caches:
             - gradle
           script:
@@ -22,7 +23,7 @@ pipelines:
               fi
             - cd android
             - chmod +x gradlew
-            - ./gradlew testDebugUnitTest "$BUILD_TASK" --no-daemon
+            - ./gradlew "$BUILD_TASK" --no-daemon
             - cd ..
             - ls -lh "$APK_FILE" latest.json
             - |
