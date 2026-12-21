@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EditCalendar
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.NearMe
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.QrCode2
@@ -295,13 +296,27 @@ fun CustomerDetailScreen(
                             customer.area.takeIf { it.isNotBlank() }
                         ).joinToString(" • ")
                         if (addrArea.isNotBlank()) {
-                            Text(
-                                text = addrArea,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.clickable {
+                                    IntentHelpers.openGoogleMaps(context, customer.address, customer.area)
+                                }
+                            ) {
+                                Text(
+                                    text = addrArea,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Icon(
+                                    imageVector = Icons.Outlined.NearMe,
+                                    contentDescription = "Open in Google Maps",
+                                    tint = CyanPrimary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
                         }
                         if (customer.mobile.isNotBlank()) {
                             Text(

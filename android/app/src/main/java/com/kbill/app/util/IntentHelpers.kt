@@ -34,6 +34,30 @@ object IntentHelpers {
         }
     }
 
+    fun openGoogleMaps(context: Context, address: String, area: String) {
+        val query = listOf(address.trim(), area.trim()).filter { it.isNotEmpty() }.joinToString(", ")
+        if (query.isEmpty()) {
+            Toast.makeText(context, "No address or area to navigate", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val geoIntent = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=${Uri.encode(query)}")).apply {
+            setPackage("com.google.android.apps.maps")
+        }
+        try {
+            context.startActivity(geoIntent)
+        } catch (_: Exception) {
+            val webIntent = Intent(
+                Intent.ACTION_VIEW,
+                Uri.parse("https://www.google.com/maps/search/?api=1&query=${Uri.encode(query)}")
+            )
+            try {
+                context.startActivity(webIntent)
+            } catch (_: Exception) {
+                Toast.makeText(context, "Unable to open Maps", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     fun openWhatsApp(context: Context, phone: String, message: String) {
         val digits = phone.replace(Regex("[^\\d]"), "")
         if (digits.isEmpty()) {
