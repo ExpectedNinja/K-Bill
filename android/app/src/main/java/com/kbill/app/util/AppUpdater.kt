@@ -26,9 +26,9 @@ data class AppUpdateInfo(
 
 object AppUpdater {
 
-    const val BITBUCKET_WORKSPACE = "netrunnergames"
-    const val BITBUCKET_REPO = "k-bill"
-    const val BITBUCKET_REPO_URL = "https://bitbucket.org/$BITBUCKET_WORKSPACE/$BITBUCKET_REPO"
+    const val GITHUB_OWNER = "ExpectedNinja"
+    const val GITHUB_REPO = "K-Bill"
+    const val GITHUB_REPO_URL = "https://github.com/$GITHUB_OWNER/$GITHUB_REPO"
 
     fun currentVersionCode(context: Context): Int {
         return try {
@@ -99,7 +99,8 @@ object AppUpdater {
                 instanceFollowRedirects = true
                 connectTimeout = connectTimeoutMs
                 readTimeout = readTimeoutMs
-                setRequestProperty("Accept", "application/json, */*")
+                setRequestProperty("Accept", "application/vnd.github+json, application/json, */*")
+                setRequestProperty("User-Agent", "K-Bill-Android")
             }
             val code = conn.responseCode
             if (code in setOf(301, 302, 303, 307, 308)) {
@@ -124,7 +125,7 @@ object AppUpdater {
             runCatching {
                 val currentCode = currentVersionCode(context)
                 val installedMs = currentLastUpdateTimeMs(context)
-                val manifestUrl = "$BITBUCKET_REPO_URL/downloads/latest.json"
+                val manifestUrl = "$GITHUB_REPO_URL/releases/latest/download/latest.json"
 
                 val conn = openWithRedirects(manifestUrl, 8000, 8000)
                 val code = conn.responseCode
@@ -141,7 +142,7 @@ object AppUpdater {
                     val resolvedApkUrl = if (rawApkUrl.startsWith("https://") || rawApkUrl.startsWith("http://")) {
                         rawApkUrl
                     } else {
-                        "$BITBUCKET_REPO_URL/downloads/${rawApkUrl.trimStart('/')}"
+                        "$GITHUB_REPO_URL/releases/latest/download/${rawApkUrl.trimStart('/')}"
                     }
                     val remoteMs = parseIsoTimeMs(updatedAt)
                     val newerByVersion = remoteVersionCode > currentCode
@@ -158,31 +159,12 @@ object AppUpdater {
                 }
                 conn.disconnect()
 
-                val apiUrl = "https://api.bitbucket.org/2.0/repositories/$BITBUCKET_WORKSPACE/$BITBUCKET_REPO/downloads"
+                // Fallback: GitHub Releases API
+                val apiUrl = "https://api.github.com/repos/$GITHUB_OWNER/$GITHUB_REPO/releases/latest"
                 val apiConn = openWithRedirects(apiUrl, 8000, 8000)
                 val apiCode = apiConn.responseCode
-                if (apiCode !in 200..299) {
+                if (apiCode == 404) {
                     apiConn.disconnect()
-                    throw IllegalStateException("Bitbucket Downloads returned HTTP $apiCode")
-                }
-                val apiBody = apiConn.inputStream.bufferedReader().use { it.readText() }
-                apiConn.disconnect()
-                val root = JSONObject(apiBody)
-                val values = root.optJSONArray("values")
-                var bestObj: JSONObject? = null
-                if (values != null) {
-                    for (i in 0 until values.length()) {
-                        val item = values.optJSONObject(i) ?: continue
-                        val name = item.optString("name", "")
-                        if (name.endsWith(".apk", ignoreCase = true)) {
-                            if (bestObj == null || name.equals("K-Bill-release.apk", ignoreCase = true)) {
-                                bestObj = item
-                                if (name.equals("K-Bill-release.apk", ignoreCase = true)) break
-                            }
-                        }
-                    }
-                }
-                if (bestObj == null) {
                     return@runCatching AppUpdateInfo(
                         available = false,
                         versionCode = currentCode,
@@ -193,22 +175,51 @@ object AppUpdater {
                         isNewerVersion = false
                     )
                 }
-                val fileName = bestObj.optString("name", "K-Bill-release.apk")
-                val size = bestObj.optLong("size", 0L)
-                val createdOn = bestObj.optString("created_on", "")
-                val selfHref = bestObj.optJSONObject("links")
-                    ?.optJSONObject("self")
-                    ?.optString("href", "")
-                    .orEmpty()
-                    .ifBlank { "$BITBUCKET_REPO_URL/downloads/$fileName" }
-                val remoteMs = parseIsoTimeMs(createdOn)
+                if (apiCode !in 200..299) {
+                    apiConn.disconnect()
+                    throw IllegalStateException("GitHub Releases returned HTTP $apiCode")
+                }
+                val apiBody = apiConn.inputStream.bufferedReader().use { it.readText() }
+                apiConn.disconnect()
+                val root = JSONObject(apiBody)
+                val assets = root.optJSONArray("assets")
+                var bestAsset: JSONObject? = null
+                if (assets != null) {
+                    for (i in 0 until assets.length()) {
+                        val item = assets.optJSONObject(i) ?: continue
+                        val name = item.optString("name", "")
+                        if (name.endsWith(".apk", ignoreCase = true)) {
+                            if (bestAsset == null || name.equals("K-Bill-release.apk", ignoreCase = true)) {
+                                bestAsset = item
+                                if (name.equals("K-Bill-release.apk", ignoreCase = true)) break
+                            }
+                        }
+                    }
+                }
+                if (bestAsset == null) {
+                    return@runCatching AppUpdateInfo(
+                        available = false,
+                        versionCode = currentCode,
+                        versionName = currentVersionName(context),
+                        fileSize = 0L,
+                        updatedAt = "",
+                        apkUrl = "",
+                        isNewerVersion = false
+                    )
+                }
+                val fileName = bestAsset.optString("name", "K-Bill-release.apk")
+                val size = bestAsset.optLong("size", 0L)
+                val updatedOn = bestAsset.optString("updated_at", root.optString("published_at", ""))
+                val dlUrl = bestAsset.optString("browser_download_url", "")
+                    .ifBlank { "$GITHUB_REPO_URL/releases/latest/download/$fileName" }
+                val remoteMs = parseIsoTimeMs(updatedOn)
                 AppUpdateInfo(
                     available = true,
                     versionCode = currentCode,
                     versionName = fileName.removeSuffix(".apk"),
                     fileSize = size,
-                    updatedAt = createdOn,
-                    apkUrl = selfHref,
+                    updatedAt = updatedOn,
+                    apkUrl = dlUrl,
                     isNewerVersion = remoteMs > installedMs + 60_000L
                 )
             }

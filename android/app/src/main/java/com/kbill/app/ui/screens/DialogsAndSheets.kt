@@ -1852,7 +1852,7 @@ fun AppUpdateDialog(
     var statusMessage by remember(preloadedUpdate) {
         mutableStateOf(
             if (preloadedUpdate != null && preloadedUpdate.isNewerVersion) {
-                "New update available on Bitbucket!"
+                "New update available on GitHub!"
             } else {
                 null
             }
@@ -1867,12 +1867,12 @@ fun AppUpdateDialog(
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         titleContentColor = MaterialTheme.colorScheme.onSurface,
         textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        title = { Text("App Update (Bitbucket)") },
+        title = { Text("App Update (GitHub)") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Installed: v$currentVer", style = MaterialTheme.typography.labelLarge, color = CyanPrimary)
                 Text(
-                    text = "Source: ${AppUpdater.BITBUCKET_WORKSPACE}/${AppUpdater.BITBUCKET_REPO}",
+                    text = "Source: ${AppUpdater.GITHUB_OWNER}/${AppUpdater.GITHUB_REPO}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1888,7 +1888,7 @@ fun AppUpdateDialog(
                         text = if (info.available) {
                             "Latest APK: v${info.versionName} (${info.versionCode}) • $sizeMb"
                         } else {
-                            "No APK uploaded to Bitbucket Downloads yet."
+                            "No APK uploaded to GitHub Releases yet."
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface
@@ -1920,12 +1920,12 @@ fun AppUpdateDialog(
                             res.onSuccess {
                                 updateInfo = it
                                 statusMessage = when {
-                                    !it.available -> "No APK found in Bitbucket Downloads."
+                                    !it.available -> "No APK found in GitHub Releases."
                                     it.isNewerVersion -> "New version available!"
                                     else -> "You are on the latest build (tap to reinstall)."
                                 }
                             }.onFailure {
-                                errorMessage = it.message ?: "Unable to reach Bitbucket"
+                                errorMessage = it.message ?: "Unable to reach GitHub"
                             }
                         }
                     }
