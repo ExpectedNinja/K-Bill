@@ -36,7 +36,7 @@ jobs:
           SIGNING_KEY_PASS: ${{ secrets.SIGNING_KEY_PASS }}
         run: |
           if [ -n "$SIGNING_KEYSTORE_BASE64" ]; then
-            echo "$SIGNING_KEYSTORE_BASE64" | base64 -d > android/kbill-release.jks
+            printf '%s' "$SIGNING_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > android/kbill-release.jks
             printf "storeFile=kbill-release.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n" \
               "$SIGNING_STORE_PASS" "$SIGNING_KEY_ALIAS" "$SIGNING_KEY_PASS" > android/keystore.properties
             echo "task=assembleRelease" >> "$GITHUB_OUTPUT"
