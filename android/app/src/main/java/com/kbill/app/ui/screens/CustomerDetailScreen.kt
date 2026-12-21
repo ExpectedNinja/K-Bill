@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EditCalendar
@@ -269,7 +270,10 @@ fun CustomerDetailScreen(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.clickable {
+                                IntentHelpers.copyToClipboard(context, "Customer Name", customer.billName.ifBlank { customer.fullName })
+                            }
                         ) {
                             Text(
                                 text = customer.billName.ifBlank { customer.fullName },
@@ -285,11 +289,25 @@ fun CustomerDetailScreen(
                             )
                         }
                         if (customer.seqNo.isNotBlank()) {
-                            Text(
-                                text = "Bill No : #${customer.seqNo}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.clickable {
+                                    IntentHelpers.copyToClipboard(context, "Bill No", customer.seqNo)
+                                }
+                            ) {
+                                Text(
+                                    text = "Bill No : #${customer.seqNo}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Icon(
+                                    imageVector = Icons.Outlined.ContentCopy,
+                                    contentDescription = "Copy Bill No",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                            }
                         }
                         val addrArea = listOfNotNull(
                             customer.address.takeIf { it.isNotBlank() },
@@ -298,32 +316,90 @@ fun CustomerDetailScreen(
                         if (addrArea.isNotBlank()) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier.clickable {
-                                    IntentHelpers.openGoogleMaps(context, customer.address, customer.area)
-                                }
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Text(
-                                    text = addrArea,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = Modifier.clickable {
+                                        IntentHelpers.openGoogleMaps(context, customer.address, customer.area)
+                                    }
+                                ) {
+                                    Text(
+                                        text = addrArea,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Outlined.NearMe,
+                                        contentDescription = "Open in Google Maps",
+                                        tint = CyanPrimary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
                                 Icon(
-                                    imageVector = Icons.Outlined.NearMe,
-                                    contentDescription = "Open in Google Maps",
-                                    tint = CyanPrimary,
-                                    modifier = Modifier.size(16.dp)
+                                    imageVector = Icons.Outlined.ContentCopy,
+                                    contentDescription = "Copy Address",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier
+                                        .size(14.dp)
+                                        .clickable {
+                                            IntentHelpers.copyToClipboard(context, "Address", addrArea)
+                                        }
                                 )
                             }
                         }
-                        if (customer.mobile.isNotBlank()) {
-                            Text(
-                                text = customer.mobile,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = CyanPrimary
-                            )
+                        if (customer.mobile.isNotBlank() || customer.mobile2.isNotBlank()) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                if (customer.mobile.isNotBlank()) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        modifier = Modifier.clickable {
+                                            IntentHelpers.dialPhone(context, customer.mobile)
+                                        }
+                                    ) {
+                                        Icon(Icons.Outlined.Call, contentDescription = "Dial", tint = CyanPrimary, modifier = Modifier.size(14.dp))
+                                        Text(customer.mobile, style = MaterialTheme.typography.bodySmall, color = CyanPrimary)
+                                    }
+                                    Icon(
+                                        imageVector = Icons.Outlined.ContentCopy,
+                                        contentDescription = "Copy Mobile",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier
+                                            .size(13.dp)
+                                            .clickable {
+                                                IntentHelpers.copyToClipboard(context, "Mobile", customer.mobile)
+                                            }
+                                    )
+                                }
+                                if (customer.mobile2.isNotBlank()) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        modifier = Modifier.clickable {
+                                            IntentHelpers.dialPhone(context, customer.mobile2)
+                                        }
+                                    ) {
+                                        Text(customer.mobile2, style = MaterialTheme.typography.bodySmall, color = CyanPrimary)
+                                    }
+                                    Icon(
+                                        imageVector = Icons.Outlined.ContentCopy,
+                                        contentDescription = "Copy Mobile 2",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier
+                                            .size(13.dp)
+                                            .clickable {
+                                                IntentHelpers.copyToClipboard(context, "Mobile 2", customer.mobile2)
+                                            }
+                                    )
+                                }
+                            }
                         }
                         if (customer.followUpDate.isNotBlank()) {
                             Text(
@@ -568,6 +644,9 @@ fun CustomerDetailScreen(
             if (showHardwareSection) {
                 hardwareTabItems(
                     detail = detail,
+                    onCopy = { label, value ->
+                        IntentHelpers.copyToClipboard(context, label, value)
+                    },
                     onAdd = {
                         editingHardware = null
                         showAddHardwareDialog = true
@@ -1054,6 +1133,7 @@ private fun LazyListScope.subscriptionsTabItems(
 
 private fun LazyListScope.hardwareTabItems(
     detail: CustomerDetail,
+    onCopy: (String, String) -> Unit,
     onAdd: () -> Unit,
     onEdit: (HardwareItem) -> Unit,
     onDelete: (Long) -> Unit
@@ -1108,17 +1188,48 @@ private fun LazyListScope.hardwareTabItems(
                         }
                         if (hw.stbNo.isNotBlank()) {
                             Spacer(Modifier.height(4.dp))
-                            Text("STB No: ${hw.stbNo}", style = MaterialTheme.typography.bodyMedium)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.clickable { onCopy("STB No", hw.stbNo) }
+                            ) {
+                                Text("STB No: ${hw.stbNo}", style = MaterialTheme.typography.bodyMedium)
+                                Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy STB No", tint = CyanPrimary, modifier = Modifier.size(14.dp))
+                            }
                         }
                         if (hw.cardNo.isNotBlank()) {
-                            Text("VC/Card: ${hw.cardNo}", style = MaterialTheme.typography.bodyMedium)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.clickable { onCopy("VC/Card No", hw.cardNo) }
+                            ) {
+                                Text("VC/Card: ${hw.cardNo}", style = MaterialTheme.typography.bodyMedium)
+                                Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy VC No", tint = CyanPrimary, modifier = Modifier.size(14.dp))
+                            }
+                        }
+                        if (hw.membershipNo.isNotBlank()) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.clickable { onCopy("Membership No", hw.membershipNo) }
+                            ) {
+                                Text("Membership: ${hw.membershipNo}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy Membership No", tint = CyanPrimary, modifier = Modifier.size(13.dp))
+                            }
                         }
                         if (hw.macAddress.isNotBlank()) {
-                            Text(
-                                "MAC: ${hw.macAddress}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.clickable { onCopy("MAC", hw.macAddress) }
+                            ) {
+                                Text(
+                                    "MAC: ${hw.macAddress}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy MAC", tint = CyanPrimary, modifier = Modifier.size(13.dp))
+                            }
                         }
                     }
                     Row {

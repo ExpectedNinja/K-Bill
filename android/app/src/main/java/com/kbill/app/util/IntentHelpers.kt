@@ -1,5 +1,7 @@
 package com.kbill.app.util
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -19,6 +21,14 @@ import java.io.File
 import java.io.FileOutputStream
 
 object IntentHelpers {
+
+    fun copyToClipboard(context: Context, label: String, text: String) {
+        val clean = text.trim()
+        if (clean.isEmpty()) return
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText(label, clean))
+        Toast.makeText(context, "$label copied: $clean", Toast.LENGTH_SHORT).show()
+    }
 
     fun dialPhone(context: Context, phone: String) {
         val clean = phone.trim()
