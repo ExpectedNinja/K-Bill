@@ -134,7 +134,9 @@ data class Customer(
     val securityDeposit: Double = 0.0,
     val gstNo: String = "",
     val isDeleted: Boolean = false,
-    val deletedAt: String = ""
+    val deletedAt: String = "",
+    val extraCharge: Double = 0.0,
+    val statusDate: String = ""
 )
 
 data class SubscriptionItem(
@@ -328,12 +330,57 @@ data class BusinessProfile(
         }
 }
 
+enum class AppLanguage(val code: String, val label: String) {
+    ENGLISH("en", "English"),
+    TELUGU("te", "తెలుగు");
+
+    companion object {
+        fun fromCode(code: String?): AppLanguage =
+            entries.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: ENGLISH
+    }
+}
+
 data class AppSettings(
     val defaultBillDay: Int = 1,
     val autoGstOnBills: Boolean = true,
     val reminderTemplate: String = "Dear {name}, your Cable TV due is {currency}{due}. Please pay at the earliest. - {business}",
     val appLockEnabled: Boolean = false,
-    val appLockPin: String = ""
+    val appLockPin: String = "",
+    val languageCode: String = "en"
+)
+
+data class PlanSubscriberRow(
+    val customerId: Long,
+    val fullName: String,
+    val area: String,
+    val mobile: String,
+    val qty: Double,
+    val monthlyTotal: Double,
+    val balanceAmount: Double,
+    val active: Boolean
+)
+
+data class CollectionPaymentRow(
+    val paymentId: Long,
+    val customerId: Long,
+    val customerName: String,
+    val area: String,
+    val paidAmount: Double,
+    val discount: Double,
+    val totalSettled: Double,
+    val mode: PaymentMode,
+    val timestamp: String,
+    val collector: String,
+    val comment: String
+)
+
+data class CollectionSummaryData(
+    val todayTotal: Double = 0.0,
+    val monthTotal: Double = 0.0,
+    val totalCollected: Double = 0.0,
+    val byMode: Map<PaymentMode, Double> = emptyMap(),
+    val byCollector: Map<String, Double> = emptyMap(),
+    val recentPayments: List<CollectionPaymentRow> = emptyList()
 )
 
 data class CloudSyncConfig(

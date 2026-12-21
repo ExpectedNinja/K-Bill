@@ -85,7 +85,8 @@ fun PlansScreen(
     onAddPlan: () -> Unit,
     onEditPlan: (Plan) -> Unit,
     onDeletePlan: (Plan) -> Unit,
-    onToggleHoliday: (Plan) -> Unit
+    onToggleHoliday: (Plan) -> Unit,
+    onViewSubscribers: (Plan) -> Unit = {}
 ) {
     var planToDelete by remember { mutableStateOf<Plan?>(null) }
 
@@ -166,7 +167,8 @@ fun PlansScreen(
                             onToggleSelect = { onToggleSelect(plan.id) },
                             onEdit = { onEditPlan(plan) },
                             onDelete = { planToDelete = plan },
-                            onToggleHoliday = { onToggleHoliday(plan) }
+                            onToggleHoliday = { onToggleHoliday(plan) },
+                            onClickRow = { onViewSubscribers(plan) }
                         )
                         HorizontalDivider(
                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
@@ -330,13 +332,16 @@ private fun PlanCard(
     onToggleSelect: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
-    onToggleHoliday: () -> Unit
+    onToggleHoliday: () -> Unit,
+    onClickRow: () -> Unit
 ) {
     Surface(
         color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.background,
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (selectionMode) Modifier.clickable(onClick = onToggleSelect) else Modifier)
+            .clickable {
+                if (selectionMode) onToggleSelect() else onClickRow()
+            }
     ) {
         Column(modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp)) {
             Row(

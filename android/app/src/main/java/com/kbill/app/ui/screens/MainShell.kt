@@ -32,6 +32,7 @@ import androidx.compose.material.icons.outlined.LiveTv
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Receipt
 import androidx.compose.material.icons.outlined.ReportProblem
 import androidx.compose.material.icons.outlined.Search
@@ -87,6 +88,8 @@ import com.kbill.app.data.Customer
 import com.kbill.app.data.CustomerFilterState
 import com.kbill.app.data.CustomerSort
 import com.kbill.app.data.FollowUpFilter
+import com.kbill.app.data.KBillStrings
+import com.kbill.app.data.PaymentItem
 import com.kbill.app.data.PaymentTypeFilter
 import com.kbill.app.data.Plan
 import com.kbill.app.ui.components.InitialsAvatar
@@ -157,6 +160,11 @@ fun MainShell(viewModel: KBillViewModel) {
     var startupUpdateInfo by remember { mutableStateOf<AppUpdateInfo?>(null) }
     var showCloudSync by remember { mutableStateOf(false) }
     var showAddExpenseQuick by remember { mutableStateOf(false) }
+    var selectedPlanForSubscribers by remember { mutableStateOf<Plan?>(null) }
+    var showAreaBulkSubscribe by remember { mutableStateOf(false) }
+    var showCollectionSummary by remember { mutableStateOf(false) }
+    var thermalPrintTarget by remember { mutableStateOf<Pair<Customer, PaymentItem>?>(null) }
+    val str = KBillStrings.forCode(state.appSettings.languageCode)
 
     LaunchedEffect(Unit) {
         AppUpdater.checkForUpdate(context).onSuccess { info ->
@@ -279,6 +287,19 @@ fun MainShell(viewModel: KBillViewModel) {
                     requirePerm(AgentPermission.EDIT_CUSTOMER_STATUS) {
                         viewModel.toggleCustomerActive(selectedDetail.customer.id, active)
                     }
+                },
+                onToggleActiveWithReason = { active, reason, effDate ->
+                    requirePerm(AgentPermission.EDIT_CUSTOMER_STATUS) {
+                        viewModel.toggleCustomerActive(selectedDetail.customer.id, active, reason, effDate)
+                    }
+                },
+                onUpdateExtraCharge = { extra ->
+                    requirePerm(AgentPermission.EDIT_CUSTOMER) {
+                        viewModel.updateCustomerExtraCharge(selectedDetail.customer.id, extra)
+                    }
+                },
+                onPrintThermalReceipt = { pay ->
+                    thermalPrintTarget = selectedDetail.customer to pay
                 },
                 onEditCustomer = {
                     requirePerm(AgentPermission.EDIT_CUSTOMER) {
@@ -444,22 +465,24 @@ fun MainShell(viewModel: KBillViewModel) {
                         }
 
                         DrawerEntry("Profile & Bank/UPI", Icons.Outlined.Business) { showBusinessProfile = true }
-                        DrawerEntry("Reports & Collection Stats", Icons.Outlined.Analytics) { fullScreenRoute = FullScreenRoute.REPORTS }
-                        DrawerEntry("Expenses", Icons.Outlined.Receipt) { fullScreenRoute = FullScreenRoute.EXPENSES }
+                        DrawerEntry("Collection Summary", Icons.Outlined.Payments) { showCollectionSummary = true }
+                        DrawerEntry(str.reports, Icons.Outlined.Analytics) { fullScreenRoute = FullScreenRoute.REPORTS }
+                        DrawerEntry(str.expenses, Icons.Outlined.Receipt) { fullScreenRoute = FullScreenRoute.EXPENSES }
                         DrawerEntry("Collection Agents (RBAC)", Icons.Outlined.Security) { fullScreenRoute = FullScreenRoute.AGENTS }
                         DrawerEntry("Complaints", Icons.Outlined.ReportProblem) {
                             complaintsCustomer = null
                             fullScreenRoute = FullScreenRoute.COMPLAINTS
                         }
-                        DrawerEntry("Recycle Bin (${state.deletedCustomers.size})", Icons.Outlined.DeleteSweep) {
+                        DrawerEntry("${str.recycleBin} (${state.deletedCustomers.size})", Icons.Outlined.DeleteSweep) {
                             fullScreenRoute = FullScreenRoute.RECYCLE_BIN
                         }
                         DrawerEntry("Areas / Routes", Icons.Outlined.LocationOn) { showManageAreas = true }
+                        DrawerEntry("Area-Wise Bulk Subscription", Icons.Outlined.Group) { showAreaBulkSubscribe = true }
                         DrawerEntry("Import Excel (.xlsx) / CSV", Icons.Outlined.TableView) { showExcelImport = true }
                         DrawerEntry("Backup & Restore (JSON/CSV)", Icons.Outlined.Backup) { showBackupRestore = true }
-                        DrawerEntry("Cloud Sync (Neon Postgres)", Icons.Outlined.CloudSync) { showCloudSync = true }
+                        DrawerEntry(str.cloudSync, Icons.Outlined.CloudSync) { showCloudSync = true }
                         DrawerEntry("Check for App Update (OTA)", Icons.Outlined.SystemUpdate) { showAppUpdater = true }
-                        DrawerEntry("App Lock & Settings", Icons.Outlined.Settings) { showSettings = true }
+                        DrawerEntry(str.settings, Icons.Outlined.Settings) { showSettings = true }
                         Spacer(Modifier.height(16.dp))
                     }
                 }
@@ -611,13 +634,19 @@ fun MainShell(viewModel: KBillViewModel) {
                                 unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             BottomTab.entries.forEach { tab ->
+                                val tabLabel = when (tab) {
+                                    BottomTab.PLANS -> str.tabPlan
+                                    BottomTab.CUSTOMERS -> str.tabCustomer
+                                    BottomTab.SUMMARY -> str.tabSummary
+                                    BottomTab.ACTION -> str.tabAction
+                                }
                                 NavigationBarItem(
                                     selected = currentTab == tab,
                                     onClick = { currentTab = tab },
-                                    icon = { Icon(tab.icon, contentDescription = tab.label) },
+                                    icon = { Icon(tab.icon, contentDescription = tabLabel) },
                                     label = {
                                         Text(
-                                            text = tab.label,
+                                            text = tabLabel,
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = if (currentTab == tab) FontWeight.SemiBold else FontWeight.Medium
                                         )
@@ -672,6 +701,9 @@ fun MainShell(viewModel: KBillViewModel) {
                                 requirePerm(AgentPermission.EDIT_PRODUCT_DETAILS) {
                                     viewModel.togglePlanHoliday(plan.id, !plan.isHoliday)
                                 }
+                            },
+                            onViewSubscribers = { plan ->
+                                selectedPlanForSubscribers = plan
                             }
                         )
                         BottomTab.CUSTOMERS -> CustomersScreen(
@@ -966,6 +998,44 @@ fun MainShell(viewModel: KBillViewModel) {
             onSyncNow = viewModel::syncCloudNow,
             onSignOut = viewModel::signOutCloudSync,
             onDismiss = { showCloudSync = false }
+        )
+    }
+
+    selectedPlanForSubscribers?.let { targetPlan ->
+        PlanSubscribersDialog(
+            plan = targetPlan,
+            currencySymbol = state.businessProfile.currencySymbol,
+            onLoadSubscribers = viewModel::loadCustomersForPlan,
+            onCustomerClick = { custId -> viewModel.openCustomerDetail(custId) },
+            onDismiss = { selectedPlanForSubscribers = null }
+        )
+    }
+
+    if (showAreaBulkSubscribe) {
+        AreaBulkSubscribeDialog(
+            areas = state.areas,
+            plans = state.plans,
+            currencySymbol = state.businessProfile.currencySymbol,
+            onConfirm = viewModel::bulkSubscribeArea,
+            onDismiss = { showAreaBulkSubscribe = false }
+        )
+    }
+
+    if (showCollectionSummary) {
+        CollectionSummaryDialog(
+            data = state.collectionSummary,
+            currencySymbol = state.businessProfile.currencySymbol,
+            onCustomerClick = { custId -> viewModel.openCustomerDetail(custId) },
+            onDismiss = { showCollectionSummary = false }
+        )
+    }
+
+    thermalPrintTarget?.let { (cust, pay) ->
+        ThermalPrintDialog(
+            customer = cust,
+            payment = pay,
+            profile = state.businessProfile,
+            onDismiss = { thermalPrintTarget = null }
         )
     }
 }

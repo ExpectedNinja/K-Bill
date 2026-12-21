@@ -12,6 +12,7 @@ import com.kbill.app.data.BusinessProfile
 import com.kbill.app.data.CloudSyncClient
 import com.kbill.app.data.CloudSyncConfig
 import com.kbill.app.data.CollectionAgent
+import com.kbill.app.data.CollectionSummaryData
 import com.kbill.app.data.Complaint
 import com.kbill.app.data.ComplaintStatus
 import com.kbill.app.data.Customer
@@ -32,6 +33,7 @@ import com.kbill.app.data.PaymentMode
 import com.kbill.app.data.PaymentTypeFilter
 import com.kbill.app.data.Plan
 import com.kbill.app.data.PlanFilterState
+import com.kbill.app.data.PlanSubscriberRow
 import com.kbill.app.data.ReportsData
 import com.kbill.app.data.SpreadsheetParser
 import kotlinx.coroutines.Dispatchers
@@ -67,6 +69,7 @@ data class KBillUiState(
     val activeRole: String = "OWNER",
     val cloudSyncConfig: CloudSyncConfig = CloudSyncConfig(),
     val reports: ReportsData = ReportsData(),
+    val collectionSummary: CollectionSummaryData = CollectionSummaryData(),
     val isLoading: Boolean = false
 ) {
     val activeAgent: CollectionAgent?
@@ -121,6 +124,7 @@ class KBillViewModel(application: Application) : AndroidViewModel(application) {
                 val activeRole = repo.getActiveRole()
                 val cloudSync = repo.getCloudSyncConfig()
                 val reports = repo.getReportsData()
+                val collectionSummary = repo.getCollectionSummary()
                 val detail = selectedCustomerId?.let { repo.getCustomerDetail(it) }
                 state.copy(
                     dashboard = dashboard,
@@ -137,6 +141,7 @@ class KBillViewModel(application: Application) : AndroidViewModel(application) {
                     activeRole = activeRole,
                     cloudSyncConfig = cloudSync,
                     reports = reports,
+                    collectionSummary = collectionSummary,
                     selectedCustomerDetail = detail
                 )
             }
@@ -319,9 +324,38 @@ class KBillViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun toggleCustomerActive(customerId: Long, active: Boolean) {
+    fun toggleCustomerActive(
+        customerId: Long,
+        active: Boolean,
+        reason: String = "",
+        effectiveDate: String = ""
+    ) {
         runAction(if (active) "Customer activated" else "Customer marked inactive") {
-            repo.toggleCustomerActive(customerId, active)
+            repo.toggleCustomerActive(customerId, active, reason, effectiveDate)
+        }
+    }
+
+    fun updateCustomerExtraCharge(customerId: Long, extraCharge: Double) {
+        runAction("Extra charge updated") {
+            repo.updateCustomerExtraCharge(customerId, extraCharge)
+        }
+    }
+
+    suspend fun loadCustomersForPlan(planId: Long): List<PlanSubscriberRow> = withContext(Dispatchers.IO) {
+        repo.getCustomersForPlan(planId)
+    }
+
+    fun bulkSubscribeArea(area: String, planId: Long, customRate: Double?, qty: Double) {
+        viewModelScope.launch {
+            try {
+                val (added, skipped) = withContext(Dispatchers.IO) {
+                    repo.bulkSubscribeArea(area, planId, customRate, qty)
+                }
+                refreshAll()
+                _messages.emit("Area '$area': $added subscribed ($skipped already active)")
+            } catch (e: Exception) {
+                _messages.emit(e.message ?: "Bulk subscription failed")
+            }
         }
     }
 

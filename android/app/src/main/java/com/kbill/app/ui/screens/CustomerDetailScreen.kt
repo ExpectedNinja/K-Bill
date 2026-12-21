@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.NearMe
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.ReportProblem
@@ -111,6 +112,9 @@ fun CustomerDetailScreen(
     canChangeBillingDates: Boolean = true,
     onBack: () -> Unit,
     onToggleActive: (Boolean) -> Unit,
+    onToggleActiveWithReason: (active: Boolean, reason: String, effectiveDate: String) -> Unit = { a, _, _ -> onToggleActive(a) },
+    onUpdateExtraCharge: (Double) -> Unit = {},
+    onPrintThermalReceipt: (PaymentItem) -> Unit = {},
     onEditCustomer: () -> Unit,
     onDeleteCustomer: () -> Unit,
     onCollectPayment: () -> Unit,
@@ -150,6 +154,8 @@ fun CustomerDetailScreen(
     var showAdjustDialog by remember { mutableStateOf(false) }
     var pendingDeletePaymentId by remember { mutableStateOf<Long?>(null) }
     var pendingDeleteLedgerId by remember { mutableStateOf<Long?>(null) }
+    var showDeactivateDialog by remember { mutableStateOf(false) }
+    var showExtraChargeDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -425,7 +431,13 @@ fun CustomerDetailScreen(
                             )
                             Switch(
                                 checked = customer.active,
-                                onCheckedChange = onToggleActive
+                                onCheckedChange = { checked ->
+                                    if (checked) {
+                                        onToggleActiveWithReason(true, "", "")
+                                    } else {
+                                        showDeactivateDialog = true
+                                    }
+                                }
                             )
                         }
                     }
@@ -628,6 +640,20 @@ fun CustomerDetailScreen(
                                     Text("Add-On Bill")
                                 }
                             }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Monthly Extra / NCF: ${BillingCalculator.formatCurrency(customer.extraCharge, sym)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = CyanPrimary
+                                )
+                                TextButton(onClick = { showExtraChargeDialog = true }) {
+                                    Text("Edit Extra Charge")
+                                }
+                            }
                         }
                     }
                 }
@@ -714,6 +740,7 @@ fun CustomerDetailScreen(
                     profile = profile,
                     onCollectPayment = onCollectPayment,
                     onDeletePayment = { pay -> pendingDeletePaymentId = pay.id },
+                    onPrintReceipt = onPrintThermalReceipt,
                     onShareReceipt = { pay ->
                         val lines = IntentHelpers.buildPaymentReceiptLines(detail.customer, pay, profile)
                         IntentHelpers.sharePdfDocument(
@@ -985,6 +1012,91 @@ fun CustomerDetailScreen(
             subtitle = subtitle,
             payload = payload,
             onDismiss = { showQrDialog = false }
+        )
+    }
+
+    if (showDeactivateDialog) {
+        val today = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
+        var reason by remember { mutableStateOf("") }
+        var effDate by remember { mutableStateOf(today) }
+        AlertDialog(
+            onDismissRequest = { showDeactivateDialog = false },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            title = { Text("Deactivate Customer") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "Mark '${customer.fullName}' as Inactive?",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = effDate,
+                        onValueChange = { effDate = it },
+                        label = { Text("Effective Date (YYYY-MM-DD)") },
+                        singleLine = true,
+                        colors = kbillTextFieldColors(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = reason,
+                        onValueChange = { reason = it },
+                        label = { Text("Deactivation Reason (optional)") },
+                        placeholder = { Text("Disconnected / Shifted / Temporary Hold") },
+                        colors = kbillTextFieldColors(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    showDeactivateDialog = false
+                    onToggleActiveWithReason(false, reason, effDate)
+                }) {
+                    Text("Confirm Inactive")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeactivateDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showExtraChargeDialog) {
+        var extraText by remember { mutableStateOf(if (customer.extraCharge > 0.0) customer.extraCharge.toString() else "") }
+        AlertDialog(
+            onDismissRequest = { showExtraChargeDialog = false },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            title = { Text("Monthly Extra Charge") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Recurring extra / NCF / service charge added to monthly bills:",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = extraText,
+                        onValueChange = { extraText = it },
+                        label = { Text("Amount ($sym)") },
+                        singleLine = true,
+                        colors = kbillTextFieldColors(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val amt = extraText.toDoubleOrNull() ?: 0.0
+                    showExtraChargeDialog = false
+                    if (amt >= 0.0) onUpdateExtraCharge(amt)
+                }) {
+                    Text("Save")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExtraChargeDialog = false }) { Text("Cancel") }
+            }
         )
     }
 }
@@ -1422,6 +1534,7 @@ private fun LazyListScope.paymentsTabItems(
     profile: BusinessProfile,
     onCollectPayment: () -> Unit,
     onDeletePayment: (PaymentItem) -> Unit,
+    onPrintReceipt: (PaymentItem) -> Unit,
     onShareReceipt: (PaymentItem) -> Unit
 ) {
     val sym = profile.currencySymbol
@@ -1482,6 +1595,9 @@ private fun LazyListScope.paymentsTabItems(
                         )
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { onPrintReceipt(pay) }) {
+                            Icon(Icons.Outlined.Print, contentDescription = "Print Thermal Receipt", tint = CyanPrimary)
+                        }
                         IconButton(onClick = { onShareReceipt(pay) }) {
                             Icon(Icons.Outlined.PictureAsPdf, contentDescription = "Share Receipt PDF")
                         }

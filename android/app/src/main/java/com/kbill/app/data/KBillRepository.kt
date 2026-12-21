@@ -441,7 +441,9 @@ class KBillRepository(private val dbHelper: KBillDbHelper) {
                    COALESCE(c.security_deposit, 0),
                    COALESCE(c.gst_no, ''),
                    COALESCE(c.is_deleted, 0),
-                   COALESCE(c.deleted_at, '')
+                   COALESCE(c.deleted_at, ''),
+                   COALESCE(c.customer_delivery_charge_in_cur, 0),
+                   COALESCE(c.status_date, '')
             FROM customer c
             $whereDeleted
             ORDER BY c.full_name COLLATE NOCASE ASC
@@ -489,7 +491,9 @@ class KBillRepository(private val dbHelper: KBillDbHelper) {
                     securityDeposit = c.getDouble(24),
                     gstNo = c.getString(25) ?: "",
                     isDeleted = c.getInt(26) == 1,
-                    deletedAt = c.getString(27) ?: ""
+                    deletedAt = c.getString(27) ?: "",
+                    extraCharge = c.getDouble(28),
+                    statusDate = c.getString(29) ?: ""
                 )
 
                 // 1. Payment Type
@@ -739,15 +743,193 @@ class KBillRepository(private val dbHelper: KBillDbHelper) {
         db.update("customer", cv, "_id = ?", arrayOf(customerId.toString()))
     }
 
-    fun toggleCustomerActive(customerId: Long, active: Boolean) {
+    fun toggleCustomerActive(
+        customerId: Long,
+        active: Boolean,
+        reason: String = "",
+        effectiveDate: String = todayDate()
+    ) {
         val db = dbHelper.writableDatabase
+        val dateVal = effectiveDate.trim().ifBlank { todayDate() }
+        val cleanReason = reason.trim()
         val cv = ContentValues().apply {
             put("active_yn", if (active) 1 else 0)
-            put("status_date", todayDate())
+            put("status_date", dateVal)
+            put("dirty_yn", 1)
+            put("upd_timestamp", nowIso())
+        }
+        if (cleanReason.isNotEmpty()) {
+            var existingRemark = ""
+            db.rawQuery("SELECT COALESCE(remark, '') FROM customer WHERE _id = ?", arrayOf(customerId.toString())).use { c ->
+                if (c.moveToFirst()) existingRemark = c.getString(0) ?: ""
+            }
+            val statusNote = "${if (active) "Activated" else "Deactivated"} ($dateVal): $cleanReason"
+            cv.put("remark", if (existingRemark.isBlank()) statusNote else "$existingRemark\n$statusNote")
+        }
+        db.update("customer", cv, "_id = ?", arrayOf(customerId.toString()))
+    }
+
+    fun updateCustomerExtraCharge(customerId: Long, extraCharge: Double) {
+        require(extraCharge >= 0.0) { "Extra charge cannot be negative" }
+        val db = dbHelper.writableDatabase
+        val cv = ContentValues().apply {
+            put("customer_delivery_charge_in_cur", BillingCalculator.round2(extraCharge))
             put("dirty_yn", 1)
             put("upd_timestamp", nowIso())
         }
         db.update("customer", cv, "_id = ?", arrayOf(customerId.toString()))
+    }
+
+    fun getCustomersForPlan(planId: Long): List<PlanSubscriberRow> {
+        val db = dbHelper.readableDatabase
+        val settings = getAppSettings()
+        val list = mutableListOf<PlanSubscriberRow>()
+        val sql = """
+            SELECT c._id, c.full_name, COALESCE(c.locality, ''), COALESCE(c.mobile1, ''),
+                   COALESCE(s.qty, 1), COALESCE(s.custom_rate, (
+                       SELECT pr.rate_amount FROM product_rate pr WHERE pr.product_id = p._id ORDER BY pr._id DESC LIMIT 1
+                   ), 0), COALESCE(p.gst, 0), COALESCE(c.balance_amount, 0),
+                   COALESCE(s.active_yn, 1)
+            FROM subscription s
+            JOIN customer c ON c._id = s.customer_id
+            JOIN product p ON p._id = s.product_id
+            WHERE s.product_id = ? AND COALESCE(c.is_deleted, 0) = 0
+            ORDER BY c.full_name COLLATE NOCASE ASC
+        """.trimIndent()
+        db.rawQuery(sql, arrayOf(planId.toString())).use { c ->
+            while (c.moveToNext()) {
+                val qty = c.getDouble(4)
+                val unitRate = c.getDouble(5)
+                val gst = c.getDouble(6)
+                val monthly = BillingCalculator.lineTotal(unitRate, qty, gst, settings.autoGstOnBills)
+                list.add(
+                    PlanSubscriberRow(
+                        customerId = c.getLong(0),
+                        fullName = c.getString(1) ?: "",
+                        area = c.getString(2) ?: "",
+                        mobile = c.getString(3) ?: "",
+                        qty = qty,
+                        monthlyTotal = monthly,
+                        balanceAmount = BillingCalculator.round2(c.getDouble(7)),
+                        active = c.getInt(8) == 1
+                    )
+                )
+            }
+        }
+        return list
+    }
+
+    fun bulkSubscribeArea(area: String, planId: Long, customRate: Double?, qty: Double): Pair<Int, Int> {
+        val cleanArea = area.trim()
+        require(cleanArea.isNotEmpty()) { "Select an area" }
+        require(qty > 0.0) { "Quantity must be greater than zero" }
+        val db = dbHelper.writableDatabase
+        val ts = nowIso()
+        val today = todayDate()
+        var added = 0
+        var skipped = 0
+        db.beginTransaction()
+        try {
+            val custIds = mutableListOf<Long>()
+            db.rawQuery(
+                "SELECT _id FROM customer WHERE LOWER(TRIM(COALESCE(locality, ''))) = LOWER(?) AND COALESCE(active_yn, 1) = 1 AND COALESCE(is_deleted, 0) = 0",
+                arrayOf(cleanArea)
+            ).use { c ->
+                while (c.moveToNext()) custIds.add(c.getLong(0))
+            }
+            for (cid in custIds) {
+                var already = false
+                db.rawQuery(
+                    "SELECT 1 FROM subscription WHERE customer_id = ? AND product_id = ? AND COALESCE(active_yn, 1) = 1 LIMIT 1",
+                    arrayOf(cid.toString(), planId.toString())
+                ).use { c -> if (c.moveToFirst()) already = true }
+                if (already) {
+                    skipped++
+                    continue
+                }
+                val cv = ContentValues().apply {
+                    put("record_uuid", UUID.randomUUID().toString())
+                    put("dirty_yn", 1)
+                    put("customer_id", cid)
+                    put("product_id", planId)
+                    put("qty", qty)
+                    if (customRate != null) put("custom_rate", customRate) else putNull("custom_rate")
+                    put("start_date", today)
+                    put("active_yn", 1)
+                    put("create_timestamp", ts)
+                    put("upd_timestamp", ts)
+                }
+                db.insertOrThrow("subscription", null, cv)
+                added++
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        return added to skipped
+    }
+
+    fun getCollectionSummary(): CollectionSummaryData {
+        val db = dbHelper.readableDatabase
+        val today = todayDate()
+        val month = today.take(7)
+        var todayTotal = 0.0
+        var monthTotal = 0.0
+        var totalCollected = 0.0
+        val byMode = linkedMapOf<PaymentMode, Double>()
+        val byCollector = linkedMapOf<String, Double>()
+        val recent = mutableListOf<CollectionPaymentRow>()
+
+        val sql = """
+            SELECT p._id, p.customer_id, COALESCE(c.full_name, 'Customer #' || p.customer_id),
+                   COALESCE(c.locality, ''), COALESCE(p.paid_amount, 0), COALESCE(p.discount, 0),
+                   COALESCE(p.payment_amount, 0), COALESCE(p.mode, 1),
+                   COALESCE(p.record_timestamp, ''), COALESCE(p.source_name, 'Owner'),
+                   COALESCE(p.comment, '')
+            FROM payment p
+            LEFT JOIN customer c ON c._id = p.customer_id
+            ORDER BY p.record_timestamp DESC, p._id DESC
+        """.trimIndent()
+        db.rawQuery(sql, null).use { c ->
+            while (c.moveToNext()) {
+                val paid = c.getDouble(4)
+                val disc = c.getDouble(5)
+                val total = c.getDouble(6)
+                val mode = PaymentMode.fromCode(c.getInt(7))
+                val ts = c.getString(8) ?: ""
+                val collector = (c.getString(9) ?: "").ifBlank { "Owner" }
+                totalCollected += paid
+                if (ts.startsWith(today)) todayTotal += paid
+                if (ts.startsWith(month)) monthTotal += paid
+                byMode[mode] = BillingCalculator.round2((byMode[mode] ?: 0.0) + paid)
+                byCollector[collector] = BillingCalculator.round2((byCollector[collector] ?: 0.0) + paid)
+                if (recent.size < 100) {
+                    recent.add(
+                        CollectionPaymentRow(
+                            paymentId = c.getLong(0),
+                            customerId = c.getLong(1),
+                            customerName = c.getString(2) ?: "",
+                            area = c.getString(3) ?: "",
+                            paidAmount = paid,
+                            discount = disc,
+                            totalSettled = total,
+                            mode = mode,
+                            timestamp = ts,
+                            collector = collector,
+                            comment = c.getString(10) ?: ""
+                        )
+                    )
+                }
+            }
+        }
+        return CollectionSummaryData(
+            todayTotal = BillingCalculator.round2(todayTotal),
+            monthTotal = BillingCalculator.round2(monthTotal),
+            totalCollected = BillingCalculator.round2(totalCollected),
+            byMode = byMode,
+            byCollector = byCollector,
+            recentPayments = recent
+        )
     }
 
     fun softDeleteCustomer(customerId: Long) {
@@ -1036,14 +1218,14 @@ class KBillRepository(private val dbHelper: KBillDbHelper) {
         val settings = getAppSettings()
         val detail = getCustomerDetail(customerId) ?: throw IllegalStateException("Customer not found")
         val activeSubs = detail.subscriptions.filter { it.active }
-        if (activeSubs.isEmpty()) {
-            throw IllegalStateException("No active plans subscribed for ${detail.customer.fullName}")
+        val extraCharge = detail.customer.extraCharge
+        if (activeSubs.isEmpty() && extraCharge <= 0.0) {
+            throw IllegalStateException("No active plans or extra charges for ${detail.customer.fullName}")
         }
-        val billAmount = BillingCalculator.round2(
-            activeSubs.sumOf {
-                BillingCalculator.lineTotal(it.effectiveUnitRate, it.qty, it.gstPercent, settings.autoGstOnBills)
-            }
-        )
+        val subsAmount = activeSubs.sumOf {
+            BillingCalculator.lineTotal(it.effectiveUnitRate, it.qty, it.gstPercent, settings.autoGstOnBills)
+        }
+        val billAmount = BillingCalculator.round2(subsAmount + extraCharge)
         if (billAmount <= 0.0) {
             throw IllegalStateException("Calculated bill amount is zero")
         }
@@ -1053,7 +1235,10 @@ class KBillRepository(private val dbHelper: KBillDbHelper) {
         val today = todayDate()
         db.beginTransaction()
         try {
-            val planNames = activeSubs.joinToString(", ") { it.planName }
+            val planNames = buildList {
+                if (activeSubs.isNotEmpty()) add(activeSubs.joinToString(", ") { it.planName })
+                if (extraCharge > 0.0) add("Extra: ${BillingCalculator.round2(extraCharge)}")
+            }.joinToString(" + ")
             val sbCv = ContentValues().apply {
                 put("record_uuid", UUID.randomUUID().toString())
                 put("dirty_yn", 1)
@@ -1091,7 +1276,7 @@ class KBillRepository(private val dbHelper: KBillDbHelper) {
         var count = 0
         var total = 0.0
         for (c in customers) {
-            if (c.activePlanCount > 0) {
+            if (c.activePlanCount > 0 || c.extraCharge > 0.0) {
                 try {
                     val amt = generateBillForCustomer(c.id)
                     count++
@@ -1414,7 +1599,8 @@ class KBillRepository(private val dbHelper: KBillDbHelper) {
                     "Dear {name}, your Cable TV due is {currency}{due}. Please pay at the earliest. - {business}"
                 ),
                 appLockEnabled = obj.optBoolean("appLockEnabled", false),
-                appLockPin = obj.optString("appLockPin", "")
+                appLockPin = obj.optString("appLockPin", ""),
+                languageCode = obj.optString("languageCode", "en")
             )
         } catch (_: Exception) {
             AppSettings()
@@ -1428,6 +1614,7 @@ class KBillRepository(private val dbHelper: KBillDbHelper) {
             put("reminderTemplate", settings.reminderTemplate)
             put("appLockEnabled", settings.appLockEnabled)
             put("appLockPin", settings.appLockPin.trim())
+            put("languageCode", settings.languageCode.ifBlank { "en" })
         }
         setSetting(dbHelper.writableDatabase, "app_settings", obj.toString())
     }

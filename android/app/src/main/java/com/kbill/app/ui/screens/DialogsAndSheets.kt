@@ -72,17 +72,24 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import android.Manifest
+import android.bluetooth.BluetoothDevice
+import android.os.Build
+import com.kbill.app.data.AppLanguage
 import com.kbill.app.data.AppSettings
 import com.kbill.app.data.BillingCalculator
 import com.kbill.app.data.BusinessProfile
 import com.kbill.app.data.CloudSyncConfig
+import com.kbill.app.data.CollectionSummaryData
 import com.kbill.app.data.Customer
 import com.kbill.app.data.ImportSummary
 import com.kbill.app.data.KBillImportField
 import com.kbill.app.data.KBillPaymentImportField
 import com.kbill.app.data.ParsedSheet
+import com.kbill.app.data.PaymentItem
 import com.kbill.app.data.PaymentMode
 import com.kbill.app.data.Plan
+import com.kbill.app.data.PlanSubscriberRow
 import com.kbill.app.data.SpreadsheetParser
 import com.kbill.app.ui.components.StatusPill
 import com.kbill.app.ui.components.kbillFilterChipBorder
@@ -93,6 +100,7 @@ import com.kbill.app.ui.theme.EmeraldPaid
 import com.kbill.app.ui.theme.RoseDue
 import com.kbill.app.util.AppUpdateInfo
 import com.kbill.app.util.AppUpdater
+import com.kbill.app.util.ThermalPrinterHelper
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -846,27 +854,79 @@ fun CollectPaymentDialog(
                 Spacer(Modifier.height(4.dp))
                 val paid = amountText.toDoubleOrNull() ?: 0.0
                 val disc = discountText.toDoubleOrNull() ?: 0.0
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = onDismiss,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.weight(1f)
+                var showPreview by remember { mutableStateOf(false) }
+
+                if (showPreview && selectedCustomer != null) {
+                    val cust = selectedCustomer!!
+                    val totalSettled = BillingCalculator.round2(paid + disc)
+                    val newBalance = BillingCalculator.round2(cust.balanceAmount - totalSettled)
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                        border = BorderStroke(0.75.dp, CyanPrimary.copy(alpha = 0.6f)),
+                        shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("Cancel")
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text("Payment Preview", style = MaterialTheme.typography.titleSmall, color = CyanPrimary, fontWeight = FontWeight.Bold)
+                            Text("Customer: ${cust.fullName}", style = MaterialTheme.typography.bodyMedium)
+                            Text("Previous Due: ${BillingCalculator.formatCurrency(cust.balanceAmount, currencySymbol)}", style = MaterialTheme.typography.bodySmall)
+                            Text("Paid: ${BillingCalculator.formatCurrency(paid, currencySymbol)} • Discount: ${BillingCalculator.formatCurrency(disc, currencySymbol)}", style = MaterialTheme.typography.bodySmall, color = EmeraldPaid)
+                            Text("New Balance: ${BillingCalculator.formatCurrency(newBalance, currencySymbol)}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Text("Mode: ${mode.label} • Date: $dateText", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
-                    Button(
-                        enabled = selectedCustomer != null && (paid + disc) > 0.0 && paid >= 0.0 && disc >= 0.0,
-                        shape = RoundedCornerShape(14.dp),
-                        onClick = {
-                            val c = selectedCustomer ?: return@Button
-                            onConfirm(c.id, paid, disc, mode, dateText, note)
-                        },
-                        modifier = Modifier.weight(1.4f)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text("Record Payment")
+                        OutlinedButton(
+                            onClick = { showPreview = false },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Edit")
+                        }
+                        Button(
+                            shape = RoundedCornerShape(14.dp),
+                            onClick = { onConfirm(cust.id, paid, disc, mode, dateText, note) },
+                            modifier = Modifier.weight(1.4f)
+                        ) {
+                            Text("Confirm & Save")
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = onDismiss,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(0.9f)
+                        ) {
+                            Text("Cancel")
+                        }
+                        OutlinedButton(
+                            enabled = selectedCustomer != null && (paid + disc) > 0.0 && paid >= 0.0 && disc >= 0.0,
+                            shape = RoundedCornerShape(14.dp),
+                            onClick = { showPreview = true },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Preview")
+                        }
+                        Button(
+                            enabled = selectedCustomer != null && (paid + disc) > 0.0 && paid >= 0.0 && disc >= 0.0,
+                            shape = RoundedCornerShape(14.dp),
+                            onClick = {
+                                val c = selectedCustomer ?: return@Button
+                                onConfirm(c.id, paid, disc, mode, dateText, note)
+                            },
+                            modifier = Modifier.weight(1.2f)
+                        ) {
+                            Text("Save")
+                        }
                     }
                 }
             }
@@ -1753,6 +1813,7 @@ fun SettingsDialog(
     var template by remember { mutableStateOf(settings.reminderTemplate) }
     var appLockEnabled by remember { mutableStateOf(settings.appLockEnabled) }
     var appLockPin by remember { mutableStateOf(settings.appLockPin) }
+    var languageCode by remember { mutableStateOf(settings.languageCode) }
     val tfColors = kbillTextFieldColors()
 
     AlertDialog(
@@ -1816,6 +1877,19 @@ fun SettingsDialog(
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
+                Text("App Language", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AppLanguage.entries.forEach { lang ->
+                        val selected = languageCode.equals(lang.code, ignoreCase = true)
+                        FilterChip(
+                            selected = selected,
+                            onClick = { languageCode = lang.code },
+                            label = { Text(lang.label) },
+                            colors = kbillFilterChipColors(),
+                            border = kbillFilterChipBorder(selected)
+                        )
+                    }
+                }
             }
         },
         confirmButton = {
@@ -1828,7 +1902,8 @@ fun SettingsDialog(
                             autoGstOnBills = autoGst,
                             reminderTemplate = template,
                             appLockEnabled = appLockEnabled,
-                            appLockPin = appLockPin.trim()
+                            appLockPin = appLockPin.trim(),
+                            languageCode = languageCode
                         )
                     )
                 }
@@ -2094,6 +2169,325 @@ fun CloudSyncDialog(
             }
         },
         dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
+        }
+    )
+}
+
+@Composable
+fun PlanSubscribersDialog(
+    plan: Plan,
+    currencySymbol: String,
+    onLoadSubscribers: suspend (Long) -> List<PlanSubscriberRow>,
+    onCustomerClick: (Long) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var rows by remember { mutableStateOf<List<PlanSubscriberRow>?>(null) }
+    androidx.compose.runtime.LaunchedEffect(plan.id) {
+        rows = onLoadSubscribers(plan.id)
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        title = { Text("${plan.name} Subscribers") },
+        text = {
+            val list = rows
+            if (list == null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                    Text("Loading subscribers...")
+                }
+            } else if (list.isEmpty()) {
+                Text("No customers currently subscribed to this plan.", style = MaterialTheme.typography.bodyMedium)
+            } else {
+                Column(
+                    modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("${list.size} subscriber(s)", style = MaterialTheme.typography.labelMedium, color = CyanPrimary)
+                    list.forEach { row ->
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                onDismiss()
+                                onCustomerClick(row.customerId)
+                            }
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(row.fullName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                    val sub = listOfNotNull(row.area.takeIf { it.isNotBlank() }, row.mobile.takeIf { it.isNotBlank() }).joinToString(" • ")
+                                    if (sub.isNotBlank()) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("Rate: ${BillingCalculator.formatCurrency(row.monthlyTotal, currencySymbol)} × ${row.qty}", style = MaterialTheme.typography.labelSmall, color = CyanPrimary)
+                                }
+                                StatusPill(
+                                    text = if (row.balanceAmount > 0) BillingCalculator.formatCurrency(row.balanceAmount, currencySymbol) else "Paid",
+                                    color = if (row.balanceAmount > 0) RoseDue else EmeraldPaid
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
+        }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AreaBulkSubscribeDialog(
+    areas: List<String>,
+    plans: List<Plan>,
+    currencySymbol: String,
+    onConfirm: (area: String, planId: Long, customRate: Double?, qty: Double) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val activePlans = plans.filter { it.active }.ifEmpty { plans }
+    var selectedArea by remember { mutableStateOf(areas.firstOrNull().orEmpty()) }
+    var selectedPlan by remember { mutableStateOf(activePlans.firstOrNull()) }
+    var areaMenu by remember { mutableStateOf(false) }
+    var planMenu by remember { mutableStateOf(false) }
+    var customRateText by remember { mutableStateOf("") }
+    var qtyText by remember { mutableStateOf("1") }
+    val tfColors = kbillTextFieldColors()
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        title = { Text("Area-Wise Bulk Subscription") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Subscribe all active customers in an area to a plan:", style = MaterialTheme.typography.bodySmall)
+                ExposedDropdownMenuBox(expanded = areaMenu, onExpandedChange = { areaMenu = it }) {
+                    OutlinedTextField(
+                        value = selectedArea.ifBlank { "No areas available" },
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Area / Route") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = areaMenu) },
+                        colors = tfColors,
+                        modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
+                    )
+                    ExposedDropdownMenu(expanded = areaMenu, onDismissRequest = { areaMenu = false }) {
+                        areas.forEach { a ->
+                            DropdownMenuItem(text = { Text(a) }, onClick = { selectedArea = a; areaMenu = false })
+                        }
+                    }
+                }
+                ExposedDropdownMenuBox(expanded = planMenu, onExpandedChange = { planMenu = it }) {
+                    OutlinedTextField(
+                        value = selectedPlan?.let { "${it.name} (${BillingCalculator.formatCurrency(it.rate, currencySymbol)})" } ?: "No plans",
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Plan / Bouquet") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = planMenu) },
+                        colors = tfColors,
+                        modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
+                    )
+                    ExposedDropdownMenu(expanded = planMenu, onDismissRequest = { planMenu = false }) {
+                        activePlans.forEach { p ->
+                            DropdownMenuItem(
+                                text = { Text("${p.name} (${BillingCalculator.formatCurrency(p.rate, currencySymbol)})") },
+                                onClick = { selectedPlan = p; planMenu = false }
+                            )
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = customRateText,
+                        onValueChange = { customRateText = it },
+                        label = { Text("Custom Rate (opt)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        colors = tfColors,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = qtyText,
+                        onValueChange = { qtyText = it },
+                        label = { Text("Qty") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        colors = tfColors,
+                        modifier = Modifier.weight(0.6f)
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = selectedArea.isNotBlank() && selectedPlan != null && (qtyText.toDoubleOrNull() ?: 0.0) > 0.0,
+                onClick = {
+                    val p = selectedPlan ?: return@Button
+                    onConfirm(selectedArea, p.id, customRateText.toDoubleOrNull(), qtyText.toDoubleOrNull() ?: 1.0)
+                    onDismiss()
+                }
+            ) { Text("Apply to Area") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
+}
+
+@Composable
+fun CollectionSummaryDialog(
+    data: CollectionSummaryData,
+    currencySymbol: String,
+    onCustomerClick: (Long) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        title = { Text("Collection Summary") },
+        text = {
+            Column(
+                modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column {
+                        Text("Today", style = MaterialTheme.typography.labelSmall)
+                        Text(BillingCalculator.formatCurrency(data.todayTotal, currencySymbol), style = MaterialTheme.typography.titleMedium, color = EmeraldPaid, fontWeight = FontWeight.Bold)
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text("This Month", style = MaterialTheme.typography.labelSmall)
+                        Text(BillingCalculator.formatCurrency(data.monthTotal, currencySymbol), style = MaterialTheme.typography.titleMedium, color = CyanPrimary, fontWeight = FontWeight.Bold)
+                    }
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Text("By Payment Mode", style = MaterialTheme.typography.labelLarge, color = CyanPrimary)
+                data.byMode.forEach { (mode, amt) ->
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(mode.label, style = MaterialTheme.typography.bodyMedium)
+                        Text(BillingCalculator.formatCurrency(amt, currencySymbol), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                if (data.byCollector.isNotEmpty()) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Text("By Collector / Source", style = MaterialTheme.typography.labelLarge, color = CyanPrimary)
+                    data.byCollector.forEach { (collector, amt) ->
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(collector, style = MaterialTheme.typography.bodyMedium)
+                            Text(BillingCalculator.formatCurrency(amt, currencySymbol), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Text("Recent Payments (${data.recentPayments.size})", style = MaterialTheme.typography.labelLarge, color = CyanPrimary)
+                data.recentPayments.take(25).forEach { p ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable {
+                            onDismiss()
+                            onCustomerClick(p.customerId)
+                        }.padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(p.customerName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                            Text("${p.mode.label} • ${p.collector} • ${p.timestamp.take(10)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text(BillingCalculator.formatCurrency(p.paidAmount, currencySymbol), style = MaterialTheme.typography.bodyMedium, color = EmeraldPaid, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
+        }
+    )
+}
+
+@Composable
+fun ThermalPrintDialog(
+    customer: Customer,
+    payment: PaymentItem,
+    profile: BusinessProfile,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var hasPerm by remember { mutableStateOf(ThermalPrinterHelper.hasBluetoothPermission(context)) }
+    var devices by remember { mutableStateOf<List<BluetoothDevice>>(emptyList()) }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+    var statusMsg by remember { mutableStateOf<String?>(null) }
+    var isPrinting by remember { mutableStateOf(false) }
+
+    val permLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasPerm = granted
+        if (granted) {
+            ThermalPrinterHelper.getPairedPrinters(context)
+                .onSuccess { devices = it; errorMsg = null }
+                .onFailure { errorMsg = it.message }
+        } else {
+            errorMsg = "Bluetooth permission denied"
+        }
+    }
+
+    androidx.compose.runtime.LaunchedEffect(hasPerm) {
+        if (hasPerm) {
+            ThermalPrinterHelper.getPairedPrinters(context)
+                .onSuccess { devices = it; errorMsg = null }
+                .onFailure { errorMsg = it.message }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        title = { Text("Bluetooth Thermal Receipt") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Receipt for ${customer.fullName} • ${BillingCalculator.formatCurrency(payment.paidAmount, profile.currencySymbol)}", style = MaterialTheme.typography.bodyMedium)
+                if (!hasPerm && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    Button(onClick = { permLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT) }) {
+                        Text("Allow Bluetooth Printers")
+                    }
+                }
+                errorMsg?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = RoseDue) }
+                statusMsg?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = EmeraldPaid) }
+                if (hasPerm && devices.isEmpty() && errorMsg == null) {
+                    Text("No paired Bluetooth printers found. Pair your 58mm/80mm ESC/POS printer in Android Bluetooth settings first.", style = MaterialTheme.typography.bodySmall)
+                }
+                devices.forEach { dev ->
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth().clickable(enabled = !isPrinting) {
+                            scope.launch {
+                                isPrinting = true
+                                errorMsg = null
+                                statusMsg = "Printing..."
+                                ThermalPrinterHelper.printReceipt(context, dev, customer, payment, profile)
+                                    .onSuccess { statusMsg = "Printed to ${dev.name ?: dev.address}!" }
+                                    .onFailure { errorMsg = it.message ?: "Print failed"; statusMsg = null }
+                                isPrinting = false
+                            }
+                        }
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp)) {
+                            Text(dev.name ?: "Bluetooth Printer", style = MaterialTheme.typography.titleSmall)
+                            Text(dev.address, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
             TextButton(onClick = onDismiss) { Text("Close") }
         }
     )
