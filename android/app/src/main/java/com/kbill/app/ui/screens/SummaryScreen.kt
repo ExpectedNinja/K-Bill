@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.kbill.app.data.BillingCalculator
@@ -203,7 +204,7 @@ fun SummaryScreen(
             }
         }
 
-        // 2. Bix42 2-Column KPI & Quick Action Grid (recycler_summary)
+        // 2. Bix42 2-Column item_summary.xml KPI Grid (recycler_summary)
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
@@ -214,9 +215,9 @@ fun SummaryScreen(
                         modifier = Modifier
                             .weight(1f)
                             .clickable(onClick = onFilterAllCustomers),
-                        title = "Customers",
-                        value = "${metrics.activeCustomers} / ${metrics.inactiveCustomers}",
-                        subtitle = "${metrics.totalCustomers} total (Active/Inact)",
+                        title = "Total\nCustomers",
+                        value = "${metrics.totalCustomers}",
+                        subtitle = "${metrics.activeCustomers} Active • ${metrics.inactiveCustomers} Inact",
                         icon = Icons.Outlined.Group,
                         accent = MaterialTheme.colorScheme.primary
                     )
@@ -224,7 +225,7 @@ fun SummaryScreen(
                         modifier = Modifier
                             .weight(1f)
                             .clickable(onClick = onOpenRenewals),
-                        title = "Renewals Due",
+                        title = "Renewals\nDue",
                         value = "${metrics.upcomingOrExpiredRenewals}",
                         subtitle = "Next 7 days / Expired",
                         icon = Icons.Outlined.EventRepeat,
@@ -239,7 +240,7 @@ fun SummaryScreen(
                         modifier = Modifier
                             .weight(1f)
                             .clickable(onClick = onFilterFollowUpsToday),
-                        title = "Today's Follow-ups",
+                        title = "Today's\nFollow-ups",
                         value = "${metrics.todayFollowUpsCount}",
                         subtitle = "Tap to view list",
                         icon = Icons.Outlined.NotificationsActive,
@@ -249,7 +250,7 @@ fun SummaryScreen(
                         modifier = Modifier
                             .weight(1f)
                             .clickable(onClick = onOpenReports),
-                        title = "Area Breakdown",
+                        title = "Area\nBreakdown",
                         value = "${metrics.areaBreakdown.size}",
                         subtitle = "Areas • View Reports",
                         icon = Icons.Outlined.LocationOn,
@@ -264,9 +265,9 @@ fun SummaryScreen(
                         modifier = Modifier
                             .weight(1f)
                             .clickable(onClick = onCollectPayment),
-                        title = "Collect Payment",
-                        value = "Record",
-                        subtitle = "Cash / UPI / Bank",
+                        title = "Collect\nPayment",
+                        value = BillingCalculator.formatCurrency(metrics.todayCollection, currencySymbol),
+                        subtitle = "Today • Cash / UPI",
                         icon = Icons.Outlined.Payments,
                         accent = EmeraldPaid
                     )
@@ -274,133 +275,13 @@ fun SummaryScreen(
                         modifier = Modifier
                             .weight(1f)
                             .clickable(onClick = onGenerateMonthlyBills),
-                        title = "Monthly Bills",
-                        value = "Generate",
+                        title = "Generate\nMonthly Bills",
+                        value = "${metrics.pendingDueCustomers.size} Due",
                         subtitle = "Bill active plans",
                         icon = Icons.AutoMirrored.Outlined.ReceiptLong,
                         accent = AmberWarning
                     )
                 }
-            }
-        }
-
-        if (metrics.areaBreakdown.isNotEmpty()) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "Area-Wise Breakdown",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        metrics.areaBreakdown.take(10).forEach { areaRow ->
-                            Surface(
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                shape = RoundedCornerShape(14.dp),
-                                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
-                                modifier = Modifier
-                                    .width(170.dp)
-                                    .clickable { onAreaClick(areaRow.area) }
-                            ) {
-                                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(
-                                        text = areaRow.area,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = "${areaRow.activeCount}/${areaRow.customerCount} active",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Text(
-                                        text = "Due: ${BillingCalculator.formatCurrency(areaRow.pendingDues, currencySymbol)}",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = if (areaRow.pendingDues > 0) RoseDue else EmeraldPaid,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // 4. Needs Attention / Pending Dues Header
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(
-                        text = "Needs Attention",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "Pending dues sorted by highest balance",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                StatusPill(
-                    text = "${metrics.pendingDueCustomers.size} due",
-                    color = if (metrics.pendingDueCustomers.isNotEmpty()) RoseDue else EmeraldPaid
-                )
-            }
-        }
-
-        if (metrics.pendingDueCustomers.isEmpty()) {
-            item {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.CheckCircleOutline,
-                            contentDescription = null,
-                            tint = EmeraldPaid,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            text = "All caught up! No pending dues.",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = EmeraldPaid,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                }
-            }
-        } else {
-            items(metrics.pendingDueCustomers, key = { it.id }) { customer ->
-                PendingDueCard(
-                    customer = customer,
-                    currencySymbol = currencySymbol,
-                    onClick = { onCustomerClick(customer) },
-                    onQuickCollect = { onQuickCollectCustomer(customer) }
-                )
             }
         }
     }
@@ -538,47 +419,63 @@ private fun KpiCompactTile(
     Card(
         modifier = modifier,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(12.dp),
         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Surface(
-                    color = accent.copy(alpha = 0.14f),
-                    shape = RoundedCornerShape(8.dp)
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = accent,
-                        modifier = Modifier
-                            .padding(6.dp)
-                            .size(16.dp)
-                    )
-                }
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Spacer(Modifier.height(10.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+                minLines = 2,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 8.dp)
+            )
+            HorizontalDivider(
+                color = accent,
+                thickness = 1.dp,
+                modifier = Modifier.padding(horizontal = 10.dp)
+            )
             Text(
                 text = value,
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 14.dp)
             )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shape = RoundedCornerShape(6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp)
+            ) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp)
+                )
+            }
         }
     }
 }

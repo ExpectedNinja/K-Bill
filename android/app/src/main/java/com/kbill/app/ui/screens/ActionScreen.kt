@@ -41,6 +41,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.kbill.app.ui.components.StatusPill
 import com.kbill.app.ui.theme.AmberWarning
@@ -131,50 +133,53 @@ fun ActionScreen(
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Bix42 Profile Completion Card
-        item(span = { GridItemSpan(2) }) {
+        // Bix42 action_view.xml 2-column centered cards (120.dp height)
+        item {
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .height(120.dp)
                     .clickable(onClick = onBankAndUpi),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                shape = RoundedCornerShape(10.dp),
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Profile & Bank Completion",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        StatusPill(
-                            text = "$profileCompletionPercent%",
-                            color = if (profileCompletionPercent >= 80) EmeraldPaid else AmberWarning
-                        )
-                    }
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = "Profile Details",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.height(10.dp))
                     LinearProgressIndicator(
                         progress = { (profileCompletionPercent / 100f).coerceIn(0f, 1f) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(8.dp)
+                            .height(7.dp)
                             .clip(RoundedCornerShape(4.dp)),
                         color = MaterialTheme.colorScheme.primary,
                         trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                         strokeCap = StrokeCap.Round
                     )
+                    Spacer(Modifier.height(6.dp))
                     Text(
-                        text = "Tap to update business, GST, UPI & bank details",
+                        text = "$profileCompletionPercent% Complete",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (profileCompletionPercent >= 80) EmeraldPaid else AmberWarning,
+                        textAlign = TextAlign.Center
                     )
                 }
             }
@@ -184,37 +189,33 @@ fun ActionScreen(
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .height(120.dp)
                     .clickable(onClick = tile.onClick),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                shape = RoundedCornerShape(18.dp),
-                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Surface(
-                        color = tile.accent.copy(alpha = 0.16f),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(0.5.dp, tile.accent.copy(alpha = 0.3f))
-                    ) {
-                        Icon(
-                            imageVector = tile.icon,
-                            contentDescription = null,
-                            tint = tile.accent,
-                            modifier = Modifier
-                                .padding(10.dp)
-                                .size(24.dp)
-                        )
-                    }
-                    Spacer(Modifier.height(14.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = tile.icon,
+                        contentDescription = null,
+                        tint = tile.accent,
+                        modifier = Modifier.size(30.dp)
+                    )
+                    Spacer(Modifier.height(8.dp))
                     Text(
                         text = tile.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = tile.subtitle,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Medium,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }

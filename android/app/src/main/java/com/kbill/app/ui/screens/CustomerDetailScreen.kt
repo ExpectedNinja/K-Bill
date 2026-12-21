@@ -249,136 +249,149 @@ fun CustomerDetailScreen(
             contentPadding = PaddingValues(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // 1. Bix42 Customer Header Card (card_view1) + 4-Button Action Card (view_message_call_pay)
+            // 1. Bix42 Customer Header Card (card_view1 — centered name, Bill No : seqNo, address, status)
             item(key = "hero_card") {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(10.dp),
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, top = 10.dp)
+                        .padding(start = 12.dp, end = 12.dp, top = 8.dp)
                 ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = customer.billName.ifBlank { customer.fullName },
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            StatusPill(
+                                text = if (customer.active) "Active" else "Inactive",
+                                color = if (customer.active) EmeraldPaid else RoseDue
+                            )
+                        }
+                        if (customer.seqNo.isNotBlank()) {
+                            Text(
+                                text = "Bill No : #${customer.seqNo}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        val addrArea = listOfNotNull(
+                            customer.address.takeIf { it.isNotBlank() },
+                            customer.area.takeIf { it.isNotBlank() }
+                        ).joinToString(" • ")
+                        if (addrArea.isNotBlank()) {
+                            Text(
+                                text = addrArea,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (customer.mobile.isNotBlank()) {
+                            Text(
+                                text = customer.mobile,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = CyanPrimary
+                            )
+                        }
+                        if (customer.followUpDate.isNotBlank()) {
+                            Text(
+                                text = "Follow-up: ${customer.followUpDate.take(10)}" +
+                                    if (customer.followUpComments.isNotBlank()) " (${customer.followUpComments})" else "",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = com.kbill.app.ui.theme.AmberWarning
+                            )
+                        }
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                            modifier = Modifier.padding(top = 6.dp)
+                        )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                modifier = Modifier.weight(1f),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                InitialsAvatar(
-                                    name = customer.fullName,
-                                    isActive = customer.active,
-                                    size = 48.dp
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    if (customer.billName.isNotBlank() && !customer.billName.equals(customer.fullName, ignoreCase = true)) {
-                                        Text(
-                                            text = customer.billName,
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = CyanPrimary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    val sub = listOfNotNull(
-                                        customer.seqNo.takeIf { it.isNotBlank() }?.let { "Bill No: #$it" },
-                                        customer.mobile.takeIf { it.isNotBlank() },
-                                        customer.area.takeIf { it.isNotBlank() }
-                                    ).joinToString(" • ")
-                                    if (sub.isNotBlank()) {
-                                        Text(
-                                            text = sub,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    if (customer.address.isNotBlank()) {
-                                        Text(
-                                            text = customer.address,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    if (customer.followUpDate.isNotBlank()) {
-                                        Text(
-                                            text = "Follow-up: ${customer.followUpDate.take(10)}" +
-                                                if (customer.followUpComments.isNotBlank()) " (${customer.followUpComments})" else "",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = com.kbill.app.ui.theme.AmberWarning,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-                            }
-
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                StatusPill(
-                                    text = if (customer.active) "Active" else "Inactive",
-                                    color = if (customer.active) EmeraldPaid else RoseDue
-                                )
-                                Switch(
-                                    checked = customer.active,
-                                    onCheckedChange = onToggleActive
-                                )
-                            }
-                        }
-
-                        Spacer(Modifier.height(12.dp))
-
-                        // Bix42 4-button Strip (view_message_call_pay): Call, Msg/WhatsApp, Collect, Share Bill
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            DetailQuickActionTile(
-                                modifier = Modifier.weight(1f),
-                                icon = Icons.Outlined.Call,
-                                label = "Call",
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                onClick = { IntentHelpers.dialPhone(context, customer.mobile) }
+                            Text(
+                                text = "Customer Status",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            DetailQuickActionTile(
-                                modifier = Modifier.weight(1f),
-                                icon = Icons.AutoMirrored.Outlined.Chat,
-                                label = "WhatsApp",
-                                tint = EmeraldPaid,
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                onClick = {
-                                    val msg = IntentHelpers.buildDueMessage(customer, profile, settings)
-                                    IntentHelpers.openWhatsApp(context, customer.mobile, msg)
-                                }
-                            )
-                            DetailQuickActionTile(
-                                modifier = Modifier.weight(1f),
-                                icon = Icons.Outlined.QrCode2,
-                                label = "Send Link",
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                onClick = { showQrDialog = true }
-                            )
-                            DetailQuickActionTile(
-                                modifier = Modifier.weight(1f),
-                                icon = Icons.Outlined.Share,
-                                label = "Share Bill",
-                                tint = CyanPrimary,
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                onClick = { showShareBillChooser = true }
+                            Switch(
+                                checked = customer.active,
+                                onCheckedChange = onToggleActive
                             )
                         }
+                    }
+                }
+            }
+
+            // 2. Bix42 Separate 4-Column Action Card (view_message_call_pay): Call, WhatsApp, Send Link, Share Bill
+            item(key = "action_strip_card") {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        DetailQuickActionTile(
+                            modifier = Modifier.weight(1f),
+                            icon = Icons.Outlined.Call,
+                            label = "Call",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            onClick = { IntentHelpers.dialPhone(context, customer.mobile) }
+                        )
+                        DetailQuickActionTile(
+                            modifier = Modifier.weight(1f),
+                            icon = Icons.AutoMirrored.Outlined.Chat,
+                            label = "WhatsApp",
+                            tint = EmeraldPaid,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            onClick = {
+                                val msg = IntentHelpers.buildDueMessage(customer, profile, settings)
+                                IntentHelpers.openWhatsApp(context, customer.mobile, msg)
+                            }
+                        )
+                        DetailQuickActionTile(
+                            modifier = Modifier.weight(1f),
+                            icon = Icons.Outlined.QrCode2,
+                            label = "Send Link",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            onClick = { showQrDialog = true }
+                        )
+                        DetailQuickActionTile(
+                            modifier = Modifier.weight(1f),
+                            icon = Icons.Outlined.Share,
+                            label = "Share Bill",
+                            tint = CyanPrimary,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            onClick = { showShareBillChooser = true }
+                        )
                     }
                 }
             }

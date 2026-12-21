@@ -31,6 +31,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
@@ -154,7 +155,6 @@ fun PlansScreen(
                 }
             } else {
                 LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(bottom = 88.dp)
                 ) {
                     items(plans, key = { it.id }) { plan ->
@@ -168,22 +168,26 @@ fun PlansScreen(
                             onDelete = { planToDelete = plan },
                             onToggleHoliday = { onToggleHoliday(plan) }
                         )
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                            thickness = 0.75.dp
+                        )
                     }
                 }
             }
         }
 
-        FloatingActionButton(
+        ExtendedFloatingActionButton(
             onClick = onAddPlan,
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(28.dp),
+            icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
+            text = { Text("Add Plan", fontWeight = FontWeight.Bold) },
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(16.dp)
-        ) {
-            Icon(Icons.Outlined.Add, contentDescription = "Add Plan")
-        }
+        )
     }
 
     planToDelete?.let { plan ->
@@ -328,18 +332,13 @@ private fun PlanCard(
     onDelete: () -> Unit,
     onToggleHoliday: () -> Unit
 ) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(
-            width = if (selected) 1.5.dp else 0.75.dp,
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
-        ),
+    Surface(
+        color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.background,
         modifier = Modifier
             .fillMaxWidth()
             .then(if (selectionMode) Modifier.clickable(onClick = onToggleSelect) else Modifier)
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,

@@ -33,6 +33,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
@@ -213,7 +214,6 @@ fun CustomersScreen(
                 }
             } else {
                 LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(bottom = 88.dp)
                 ) {
                     items(customers, key = { it.id }) { customer ->
@@ -222,22 +222,26 @@ fun CustomersScreen(
                             currencySymbol = currencySymbol,
                             onClick = { onCustomerClick(customer) }
                         )
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                            thickness = 0.75.dp
+                        )
                     }
                 }
             }
         }
 
-        FloatingActionButton(
+        ExtendedFloatingActionButton(
             onClick = onAddCustomer,
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(28.dp),
+            icon = { Icon(Icons.Outlined.PersonAdd, contentDescription = null) },
+            text = { Text("Add Customer", fontWeight = FontWeight.Bold) },
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(16.dp)
-        ) {
-            Icon(Icons.Outlined.PersonAdd, contentDescription = "Add Customer")
-        }
+        )
     }
 
     if (showFilterSheet) {
@@ -485,26 +489,20 @@ private fun CustomerRowCard(
     currencySymbol: String,
     onClick: () -> Unit
 ) {
-    Card(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+            .background(MaterialTheme.colorScheme.background)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            InitialsAvatar(
-                name = customer.fullName,
-                isActive = customer.active,
-                size = 44.dp
-            )
+        InitialsAvatar(
+            name = customer.fullName,
+            isActive = customer.active,
+            size = 36.dp
+        )
 
             Column(modifier = Modifier.weight(1f)) {
                 Row(
@@ -637,5 +635,4 @@ private fun CustomerRowCard(
                 }
             }
         }
-    }
 }
