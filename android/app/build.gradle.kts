@@ -1,4 +1,5 @@
 import java.time.Instant
+import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -23,6 +24,19 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            val ksPropsFile = rootProject.file("keystore.properties")
+            if (ksPropsFile.exists()) {
+                val props = Properties().apply { ksPropsFile.inputStream().use { load(it) } }
+                val ksFile = rootProject.file(props.getProperty("storeFile"))
+                if (ksFile.exists()) {
+                    signingConfig = signingConfigs.create("release") {
+                        storeFile = ksFile
+                        storePassword = props.getProperty("storePassword")
+                        keyAlias = props.getProperty("keyAlias")
+                        keyPassword = props.getProperty("keyPassword")
+                    }
+                }
+            }
         }
         debug {
             isMinifyEnabled = false
@@ -85,8 +99,38 @@ val copyDebugApkToRoot by tasks.registering {
     }
 }
 
+val copyReleaseApkToRoot by tasks.registering {
+    val srcApk = layout.buildDirectory.file("outputs/apk/release/app-release.apk")
+    val destApk = file("${rootDir}/../K-Bill-release.apk")
+    val destManifest = file("${rootDir}/../latest.json")
+    val vCode = android.defaultConfig.versionCode ?: 1
+    val vName = android.defaultConfig.versionName ?: "1.0.0"
+    doLast {
+        val apkFile = srcApk.get().asFile
+        if (apkFile.exists()) {
+            apkFile.copyTo(destApk, overwrite = true)
+            val nowIso = Instant.now().toString()
+            destManifest.writeText(
+                """
+                {
+                  "available": true,
+                  "versionCode": $vCode,
+                  "versionName": "$vName",
+                  "fileSize": ${destApk.length()},
+                  "updatedAt": "$nowIso",
+                  "apkUrl": "K-Bill-release.apk"
+                }
+                """.trimIndent() + "\n"
+            )
+        }
+    }
+}
+
 afterEvaluate {
     tasks.named("assembleDebug").configure {
         finalizedBy(copyDebugApkToRoot)
+    }
+    tasks.named("assembleRelease").configure {
+        finalizedBy(copyReleaseApkToRoot)
     }
 }

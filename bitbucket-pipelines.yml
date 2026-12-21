@@ -9,20 +9,31 @@ pipelines:
             - gradle
           script:
             - yes | sdkmanager "platforms;android-36" "build-tools;36.0.0" >/dev/null
+            - |
+              if [ -n "$SIGNING_KEYSTORE_BASE64" ]; then
+                echo "$SIGNING_KEYSTORE_BASE64" | base64 -d > android/kbill-release.jks
+                printf "storeFile=kbill-release.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n" \
+                  "$SIGNING_STORE_PASS" "$SIGNING_KEY_ALIAS" "$SIGNING_KEY_PASS" > android/keystore.properties
+                BUILD_TASK="assembleRelease"
+                APK_FILE="K-Bill-release.apk"
+              else
+                BUILD_TASK="assembleDebug"
+                APK_FILE="K-Bill-debug.apk"
+              fi
             - cd android
             - chmod +x gradlew
-            - ./gradlew testDebugUnitTest assembleDebug --no-daemon
+            - ./gradlew testDebugUnitTest "$BUILD_TASK" --no-daemon
             - cd ..
-            - ls -lh K-Bill-debug.apk latest.json
+            - ls -lh "$APK_FILE" latest.json
             - |
               if [ -n "$REPO_ACCESS_TOKEN" ]; then
                 curl -f -sS -X POST "https://api.bitbucket.org/2.0/repositories/$BITBUCKET_REPO_FULL_NAME/downloads" \
                   -H "Authorization: Bearer $REPO_ACCESS_TOKEN" \
-                  -F files=@"K-Bill-debug.apk" \
+                  -F files=@"$APK_FILE" \
                   -F files=@"latest.json"
               else
                 echo "REPO_ACCESS_TOKEN not set; skipping Bitbucket Downloads upload."
               fi
           artifacts:
-            - K-Bill-debug.apk
+            - K-Bill-*.apk
             - latest.json
