@@ -79,14 +79,14 @@ fun StatusPill(
     text: String,
     color: Color,
     modifier: Modifier = Modifier,
-    containerAlpha: Float = 0.16f,
+    containerAlpha: Float = 0.24f,
     padding: PaddingValues = PaddingValues(horizontal = 8.dp, vertical = 3.dp)
 ) {
     Surface(
         modifier = modifier,
         color = color.copy(alpha = containerAlpha),
         shape = RoundedCornerShape(8.dp),
-        border = BorderStroke(0.5.dp, color.copy(alpha = 0.3f))
+        border = BorderStroke(1.dp, color.copy(alpha = 0.7f))
     ) {
         Text(
             text = text,

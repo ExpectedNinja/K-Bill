@@ -5,15 +5,15 @@ import androidx.compose.ui.graphics.Color
 // True AMOLED Black & High-Contrast Surfaces
 val BgDeep = Color(0xFF000000)
 val SurfaceLowest = Color(0xFF000000)
-val SurfaceDark = Color(0xFF06080A)
-val SurfaceContainerLow = Color(0xFF0B0E12)
-val SurfaceElevated = Color(0xFF12161C)
-val SurfaceHigh = Color(0xFF181E26)
-val SurfaceHighest = Color(0xFF202833)
+val SurfaceDark = Color(0xFF0A0D12)
+val SurfaceContainerLow = Color(0xFF141922)
+val SurfaceElevated = Color(0xFF1A212C)
+val SurfaceHigh = Color(0xFF222B38)
+val SurfaceHighest = Color(0xFF2C3747)
 
-// Crisp Outlines & Dividers (High Contrast on AMOLED)
-val OutlineDark = Color(0xFF8A96A8)
-val OutlineSubtle = Color(0xFF2E3744)
+// Crisp Outlines & Dividers (Clearly Visible on AMOLED)
+val OutlineDark = Color(0xFF94A3B8)
+val OutlineSubtle = Color(0xFF475569)
 
 // High-Legibility Text Hierarchy (Readable for Any Age)
 val TextPrimary = Color(0xFFFFFFFF)
