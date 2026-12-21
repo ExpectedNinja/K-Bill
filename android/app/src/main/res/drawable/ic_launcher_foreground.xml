@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Well-padded receipt card centered inside 66x66 safe zone (x=30..78, y=24..84) -->
+    <path
+        android:fillColor="#262B32"
+        android:strokeColor="#464D59"
+        android:strokeWidth="1.5"
+        android:pathData="M35,24 L65,24 L78,37 L78,79 A5,5 0 0,1 73,84 L35,84 A5,5 0 0,1 30,79 L30,29 A5,5 0 0,1 35,24 Z" />
+    <!-- Subtle inner top highlight -->
+    <path
+        android:strokeColor="#5E6775"
+        android:strokeWidth="0.9"
+        android:strokeAlpha="0.65"
+        android:strokeLineCap="round"
+        android:pathData="M35,25.1 L64.5,25.1" />
+    <!-- Folded corner flap (MD3 emerald) -->
+    <path
+        android:fillColor="#22C55E"
+        android:pathData="M65,24 L65,34 A3,3 0 0,0 68,37 L78,37 Z" />
+    <!-- Crisp white geometric K -->
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M41,37 L47.5,37 L47.5,50 L59.5,37 L67.5,37 L54.5,51 L68,65 L60,65 L47.5,52 L47.5,65 L41,65 Z" />
+    <!-- Ledger lines -->
+    <path
+        android:fillColor="#717B8A"
+        android:pathData="M40.4,70 L55.6,70 A1.4,1.4 0 0,1 57,71.4 L57,71.4 A1.4,1.4 0 0,1 55.6,72.8 L40.4,72.8 A1.4,1.4 0 0,1 39,71.4 L39,71.4 A1.4,1.4 0 0,1 40.4,70 Z" />
+    <path
+        android:fillColor="#717B8A"
+        android:pathData="M40.4,75.5 L49.6,75.5 A1.4,1.4 0 0,1 51,76.9 L51,76.9 A1.4,1.4 0 0,1 49.6,78.3 L40.4,78.3 A1.4,1.4 0 0,1 39,76.9 L39,76.9 A1.4,1.4 0 0,1 40.4,75.5 Z" />
+    <!-- MD3 Emerald checkmark -->
+    <path
+        android:strokeColor="#22C55E"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M59.5,73.5 L63,77 L70,69.5" />
+</vector>

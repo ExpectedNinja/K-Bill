@@ -1,0 +1,27 @@
+# Decompiled reference APK & split APKs
+base_src/
+*.apk
+latest.json
+
+# Android / Gradle build outputs & local SDK paths
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/local.properties
+*.iml
+.idea/
+
+# Node / Wrangler / Worker artifacts
+node_modules/
+worker/node_modules/
+worker/dist/
+worker/.wrangler/
+backend/node_modules/
+backend/*.db
+
+# Secrets & OS files
+.env
+.env.*
+.DS_Store
+Thumbs.db

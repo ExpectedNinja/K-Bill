@@ -1,0 +1,1661 @@
+package com.kbill.app.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.Chat
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.EditCalendar
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.outlined.QrCode2
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.ReportProblem
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
+import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.kbill.app.data.AppSettings
+import com.kbill.app.data.BillingCalculator
+import com.kbill.app.data.BusinessProfile
+import com.kbill.app.data.CustomerDetail
+import com.kbill.app.data.HardwareItem
+import com.kbill.app.data.PaymentItem
+import com.kbill.app.data.Plan
+import com.kbill.app.ui.components.InitialsAvatar
+import com.kbill.app.ui.components.StatusPill
+import com.kbill.app.ui.components.kbillTextFieldColors
+import com.kbill.app.ui.theme.CyanPrimary
+import com.kbill.app.ui.theme.EmeraldPaid
+import com.kbill.app.ui.theme.RoseDue
+import com.kbill.app.util.IntentHelpers
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@Composable
+fun CustomerDetailScreen(
+    detail: CustomerDetail,
+    plans: List<Plan>,
+    profile: BusinessProfile,
+    settings: AppSettings,
+    canChangeBillingDates: Boolean = true,
+    onBack: () -> Unit,
+    onToggleActive: (Boolean) -> Unit,
+    onEditCustomer: () -> Unit,
+    onDeleteCustomer: () -> Unit,
+    onCollectPayment: () -> Unit,
+    onAddSubscription: (productId: Long, startDate: String, customRate: Double?) -> Unit,
+    onToggleSubscription: (subscriptionId: Long, active: Boolean) -> Unit,
+    onRemoveSubscription: (subscriptionId: Long) -> Unit,
+    onSaveHardware: (id: Long?, stbName: String, stbNo: String, cardNo: String, mac: String, active: Boolean) -> Unit,
+    onDeleteHardware: (Long) -> Unit,
+    onGenerateBill: () -> Unit,
+    onAddOnBill: (amount: Double, reason: String) -> Unit,
+    onAdjustBalance: (amount: Double, isAddDue: Boolean, note: String) -> Unit,
+    onRecalculateBalance: () -> Unit,
+    onDeletePayment: (Long) -> Unit,
+    onDeleteLedgerEntry: (Long) -> Unit,
+    onUpdateFollowUp: (followUpDate: String, followUpComments: String) -> Unit,
+    onOpenComplaints: () -> Unit
+) {
+    val context = LocalContext.current
+    val customer = detail.customer
+    val sym = profile.currencySymbol
+
+    var moreMenuExpanded by remember { mutableStateOf(false) }
+    var showMoreSummary by remember { mutableStateOf(false) }
+    var showHardwareSection by remember { mutableStateOf(true) }
+    var showSubscriptionsSection by remember { mutableStateOf(true) }
+    var showLedgerSection by remember { mutableStateOf(true) }
+    var showPaymentsSection by remember { mutableStateOf(true) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showShareBillChooser by remember { mutableStateOf(false) }
+    var showFollowUpDialog by remember { mutableStateOf(false) }
+    var showQrDialog by remember { mutableStateOf(false) }
+
+    var showAddSubDialog by remember { mutableStateOf(false) }
+    var editingHardware by remember { mutableStateOf<HardwareItem?>(null) }
+    var showAddHardwareDialog by remember { mutableStateOf(false) }
+    var showAddOnDialog by remember { mutableStateOf(false) }
+    var showAdjustDialog by remember { mutableStateOf(false) }
+    var pendingDeletePaymentId by remember { mutableStateOf<Long?>(null) }
+    var pendingDeleteLedgerId by remember { mutableStateOf<Long?>(null) }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            Column {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        titleContentColor = MaterialTheme.colorScheme.onSurface,
+                        navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
+                        actionIconContentColor = MaterialTheme.colorScheme.onSurface
+                    ),
+                    title = {
+                        Text(
+                            text = customer.fullName,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            fontWeight = FontWeight.Bold
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
+                        }
+                    },
+                    actions = {
+                        Box {
+                            IconButton(onClick = { moreMenuExpanded = true }) {
+                                Icon(Icons.Outlined.MoreVert, contentDescription = "More")
+                            }
+                            DropdownMenu(
+                                expanded = moreMenuExpanded,
+                                onDismissRequest = { moreMenuExpanded = false },
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                            ) {
+                                val menuColors = MenuDefaults.itemColors(
+                                    textColor = MaterialTheme.colorScheme.onSurface,
+                                    leadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Edit Details") },
+                                    leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
+                                    colors = menuColors,
+                                    onClick = {
+                                        moreMenuExpanded = false
+                                        onEditCustomer()
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Follow-Up") },
+                                    leadingIcon = { Icon(Icons.Outlined.EditCalendar, contentDescription = null) },
+                                    colors = menuColors,
+                                    onClick = {
+                                        moreMenuExpanded = false
+                                        showFollowUpDialog = true
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("QR Code") },
+                                    leadingIcon = { Icon(Icons.Outlined.QrCode2, contentDescription = null) },
+                                    colors = menuColors,
+                                    onClick = {
+                                        moreMenuExpanded = false
+                                        showQrDialog = true
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Complaints") },
+                                    leadingIcon = { Icon(Icons.Outlined.ReportProblem, contentDescription = null) },
+                                    colors = menuColors,
+                                    onClick = {
+                                        moreMenuExpanded = false
+                                        onOpenComplaints()
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Move to Recycle Bin", color = RoseDue) },
+                                    leadingIcon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null, tint = RoseDue) },
+                                    onClick = {
+                                        moreMenuExpanded = false
+                                        showDeleteConfirm = true
+                                    }
+                                )
+                            }
+                        }
+                    }
+                )
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                    thickness = 0.75.dp
+                )
+            }
+        }
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            contentPadding = PaddingValues(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // 1. Bix42 Customer Header Card (card_view1) + 4-Button Action Card (view_message_call_pay)
+            item(key = "hero_card") {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 10.dp)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                InitialsAvatar(
+                                    name = customer.fullName,
+                                    isActive = customer.active,
+                                    size = 48.dp
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    if (customer.billName.isNotBlank() && !customer.billName.equals(customer.fullName, ignoreCase = true)) {
+                                        Text(
+                                            text = customer.billName,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = CyanPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    val sub = listOfNotNull(
+                                        customer.seqNo.takeIf { it.isNotBlank() }?.let { "Bill No: #$it" },
+                                        customer.mobile.takeIf { it.isNotBlank() },
+                                        customer.area.takeIf { it.isNotBlank() }
+                                    ).joinToString(" • ")
+                                    if (sub.isNotBlank()) {
+                                        Text(
+                                            text = sub,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    if (customer.address.isNotBlank()) {
+                                        Text(
+                                            text = customer.address,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    if (customer.followUpDate.isNotBlank()) {
+                                        Text(
+                                            text = "Follow-up: ${customer.followUpDate.take(10)}" +
+                                                if (customer.followUpComments.isNotBlank()) " (${customer.followUpComments})" else "",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = com.kbill.app.ui.theme.AmberWarning,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                StatusPill(
+                                    text = if (customer.active) "Active" else "Inactive",
+                                    color = if (customer.active) EmeraldPaid else RoseDue
+                                )
+                                Switch(
+                                    checked = customer.active,
+                                    onCheckedChange = onToggleActive
+                                )
+                            }
+                        }
+
+                        Spacer(Modifier.height(12.dp))
+
+                        // Bix42 4-button Strip (view_message_call_pay): Call, Msg/WhatsApp, Collect, Share Bill
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            DetailQuickActionTile(
+                                modifier = Modifier.weight(1f),
+                                icon = Icons.Outlined.Call,
+                                label = "Call",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                onClick = { IntentHelpers.dialPhone(context, customer.mobile) }
+                            )
+                            DetailQuickActionTile(
+                                modifier = Modifier.weight(1f),
+                                icon = Icons.AutoMirrored.Outlined.Chat,
+                                label = "WhatsApp",
+                                tint = EmeraldPaid,
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                onClick = {
+                                    val msg = IntentHelpers.buildDueMessage(customer, profile, settings)
+                                    IntentHelpers.openWhatsApp(context, customer.mobile, msg)
+                                }
+                            )
+                            DetailQuickActionTile(
+                                modifier = Modifier.weight(1f),
+                                icon = Icons.Outlined.QrCode2,
+                                label = "Send Link",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                onClick = { showQrDialog = true }
+                            )
+                            DetailQuickActionTile(
+                                modifier = Modifier.weight(1f),
+                                icon = Icons.Outlined.Share,
+                                label = "Share Bill",
+                                tint = CyanPrimary,
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                onClick = { showShareBillChooser = true }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 2. Bix42 Outstanding Balance Card (fcd_tv_balance_amt, fcd_bt_record_payment, showMore -> moreView)
+            item(key = "balance_summary_card") {
+                val lastPayment = detail.payments.firstOrNull()
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                val balanceLabel = when {
+                                    customer.balanceAmount > 0.0 -> "OUTSTANDING BALANCE"
+                                    customer.balanceAmount < 0.0 -> "ADVANCE CREDIT"
+                                    else -> "OUTSTANDING BALANCE"
+                                }
+                                val balanceDisplay = when {
+                                    customer.balanceAmount > 0.0 -> BillingCalculator.formatCurrency(customer.balanceAmount, sym)
+                                    customer.balanceAmount < 0.0 -> "-${BillingCalculator.formatCurrency(-customer.balanceAmount, sym)} (Adv)"
+                                    else -> BillingCalculator.formatCurrency(0.0, sym)
+                                }
+                                Text(
+                                    text = balanceLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = balanceDisplay,
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = if (customer.balanceAmount > 0.0) RoseDue else EmeraldPaid,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            if (customer.dueDate.isNotBlank()) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
+                                ) {
+                                    Text(
+                                        text = "Due: ${customer.dueDate}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        // Bix42 Record Payment CTA (fcd_bt_record_payment)
+                        Button(
+                            onClick = onCollectPayment,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Outlined.Payments, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Record Payment", fontWeight = FontWeight.SemiBold)
+                        }
+
+                        // Bix42 showMore / moreView toggle
+                        TextButton(
+                            onClick = { showMoreSummary = !showMoreSummary },
+                            modifier = Modifier.align(Alignment.CenterHorizontally)
+                        ) {
+                            Text(if (showMoreSummary) "Show Less" else "Show More (Last Bill / Payment / Billing)")
+                        }
+
+                        if (showMoreSummary) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Last Bill", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(
+                                        text = if (customer.lastBillAmount > 0.0) BillingCalculator.formatCurrency(customer.lastBillAmount, sym) else "—",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    if (customer.lastBillDate.isNotBlank()) {
+                                        Text(customer.lastBillDate.take(10), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Last Payment", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(
+                                        text = if (lastPayment != null) BillingCalculator.formatCurrency(lastPayment.paidAmount, sym) else "—",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = EmeraldPaid,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    if (lastPayment != null) {
+                                        Text(lastPayment.timestamp.take(10), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Monthly / Deposit", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    val subTotal = detail.subscriptions.filter { it.active }.sumOf { it.monthlyTotal }
+                                    Text(
+                                        text = BillingCalculator.formatCurrency(subTotal, sym),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = CyanPrimary,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    if (customer.securityDeposit > 0.0) {
+                                        Text("Dep: ${BillingCalculator.formatCurrency(customer.securityDeposit, sym)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = onGenerateBill,
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text("Generate Bill")
+                                }
+                                OutlinedButton(
+                                    onClick = { showAddOnDialog = true },
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text("Add-On Bill")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3. Hardware / STB Section (rcv_setupboxNumber, rcv_cardNumber, rcv_membershipNumber)
+            item(key = "sec_hardware_header") {
+                BixSectionHeader(
+                    title = "Set-Top Box & Hardware (${detail.hardware.size})",
+                    expanded = showHardwareSection,
+                    onToggle = { showHardwareSection = !showHardwareSection }
+                )
+            }
+            if (showHardwareSection) {
+                hardwareTabItems(
+                    detail = detail,
+                    onAdd = {
+                        editingHardware = null
+                        showAddHardwareDialog = true
+                    },
+                    onEdit = {
+                        editingHardware = it
+                        showAddHardwareDialog = true
+                    },
+                    onDelete = onDeleteHardware
+                )
+            }
+
+            // 4. Subscriptions Section (fragment_subscription)
+            item(key = "sec_sub_header") {
+                BixSectionHeader(
+                    title = "Subscriptions (${detail.subscriptions.size})",
+                    expanded = showSubscriptionsSection,
+                    onToggle = { showSubscriptionsSection = !showSubscriptionsSection }
+                )
+            }
+            if (showSubscriptionsSection) {
+                subscriptionsTabItems(
+                    detail = detail,
+                    currencySymbol = sym,
+                    onAdd = { showAddSubDialog = true },
+                    onToggle = onToggleSubscription,
+                    onRemove = onRemoveSubscription
+                )
+            }
+
+            // 5. Balance Sheet & Ledger Section (lo_balance, lo_calculate, lo_balance_adjust)
+            item(key = "sec_ledger_header") {
+                BixSectionHeader(
+                    title = "Balance Sheet & Ledger (${detail.ledger.size})",
+                    expanded = showLedgerSection,
+                    onToggle = { showLedgerSection = !showLedgerSection }
+                )
+            }
+            if (showLedgerSection) {
+                billsAndLedgerTabItems(
+                    detail = detail,
+                    currencySymbol = sym,
+                    onGenerateBill = onGenerateBill,
+                    onAddOnBill = { showAddOnDialog = true },
+                    onAdjustBalance = { showAdjustDialog = true },
+                    onRecalculate = onRecalculateBalance,
+                    onDeleteEntry = { entry ->
+                        if (entry.isPayment) pendingDeletePaymentId = entry.id
+                        else pendingDeleteLedgerId = entry.id
+                    }
+                )
+            }
+
+            // 6. Payment History Section
+            item(key = "sec_payments_header") {
+                BixSectionHeader(
+                    title = "Payment History (${detail.payments.size})",
+                    expanded = showPaymentsSection,
+                    onToggle = { showPaymentsSection = !showPaymentsSection }
+                )
+            }
+            if (showPaymentsSection) {
+                paymentsTabItems(
+                    detail = detail,
+                    profile = profile,
+                    onCollectPayment = onCollectPayment,
+                    onDeletePayment = { pay -> pendingDeletePaymentId = pay.id },
+                    onShareReceipt = { pay ->
+                        val lines = IntentHelpers.buildPaymentReceiptLines(detail.customer, pay, profile)
+                        IntentHelpers.sharePdfDocument(
+                            context = context,
+                            fileBaseName = "Receipt_${pay.id}_${detail.customer.fullName}",
+                            title = profile.businessName,
+                            lines = lines
+                        )
+                    }
+                )
+            }
+
+            // 7. Follow-up & Notes Card
+            item(key = "sec_notes") {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Follow-Up & Remarks", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                text = buildString {
+                                    if (customer.followUpDate.isNotBlank()) append("Follow-up: ${customer.followUpDate.take(10)}")
+                                    if (customer.followUpComments.isNotBlank()) {
+                                        if (isNotEmpty()) append(" • ")
+                                        append(customer.followUpComments)
+                                    }
+                                    if (customer.remark.isNotBlank()) {
+                                        if (isNotEmpty()) append("\n")
+                                        append("Remark: ${customer.remark}")
+                                    }
+                                    if (isEmpty()) append("No follow-up or remarks set")
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        TextButton(onClick = { showFollowUpDialog = true }) {
+                            Text("Edit")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            title = { Text("Move to Recycle Bin") },
+            text = { Text("Move '${customer.fullName}' to Recycle Bin? You can restore them anytime from the Recycle Bin.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDeleteConfirm = false
+                    onDeleteCustomer()
+                }) {
+                    Text("Move to Bin", color = RoseDue)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirm = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showShareBillChooser) {
+        AlertDialog(
+            onDismissRequest = { showShareBillChooser = false },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            title = { Text("Share Bill") },
+            text = { Text("Choose format to share ${customer.fullName}'s bill summary:") },
+            confirmButton = {
+                Button(onClick = {
+                    showShareBillChooser = false
+                    val lines = IntentHelpers.buildBillText(detail, profile).lines()
+                    IntentHelpers.sharePdfDocument(
+                        context = context,
+                        fileBaseName = "Bill_${customer.fullName}",
+                        title = "${profile.businessName} - Bill",
+                        lines = lines
+                    )
+                }) {
+                    Text("Share PDF")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showShareBillChooser = false
+                    val txt = IntentHelpers.buildBillText(detail, profile)
+                    IntentHelpers.shareText(context, "Cable TV Bill", txt)
+                }) {
+                    Text("Share Text")
+                }
+            }
+        )
+    }
+
+    if (showAddSubDialog) {
+        AddSubscriptionDialog(
+            plans = plans,
+            currencySymbol = sym,
+            canChangeBillingDates = canChangeBillingDates,
+            onDismiss = { showAddSubDialog = false },
+            onSave = { planId, startDate, customRate ->
+                onAddSubscription(planId, startDate, customRate)
+                showAddSubDialog = false
+            }
+        )
+    }
+
+    if (showAddHardwareDialog) {
+        HardwareDialog(
+            existing = editingHardware,
+            onDismiss = { showAddHardwareDialog = false },
+            onSave = { stbName, stbNo, cardNo, mac, active ->
+                onSaveHardware(editingHardware?.id, stbName, stbNo, cardNo, mac, active)
+                showAddHardwareDialog = false
+            }
+        )
+    }
+
+    if (showAddOnDialog) {
+        AddOnBillDialog(
+            currencySymbol = sym,
+            onDismiss = { showAddOnDialog = false },
+            onSave = { amount, reason ->
+                onAddOnBill(amount, reason)
+                showAddOnDialog = false
+            }
+        )
+    }
+
+    if (showAdjustDialog) {
+        AdjustBalanceDialog(
+            currencySymbol = sym,
+            onDismiss = { showAdjustDialog = false },
+            onSave = { amount, isAddDue, note ->
+                onAdjustBalance(amount, isAddDue, note)
+                showAdjustDialog = false
+            }
+        )
+    }
+
+    pendingDeletePaymentId?.let { payId ->
+        AlertDialog(
+            onDismissRequest = { pendingDeletePaymentId = null },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            title = { Text("Delete Payment?") },
+            text = { Text("This will remove the payment record and restore the settled amount back to the customer's due balance.") },
+            confirmButton = {
+                Button(
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = RoseDue,
+                        contentColor = Color(0xFF4C0519)
+                    ),
+                    onClick = {
+                        pendingDeletePaymentId = null
+                        onDeletePayment(payId)
+                    }
+                ) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeletePaymentId = null }) { Text("Cancel") }
+            }
+        )
+    }
+
+    pendingDeleteLedgerId?.let { entryId ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteLedgerId = null },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            title = { Text("Delete Ledger Entry?") },
+            text = { Text("This will remove the bill/adjustment entry and reverse its effect on the customer's due balance.") },
+            confirmButton = {
+                Button(
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = RoseDue,
+                        contentColor = Color(0xFF4C0519)
+                    ),
+                    onClick = {
+                        pendingDeleteLedgerId = null
+                        onDeleteLedgerEntry(entryId)
+                    }
+                ) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteLedgerId = null }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showFollowUpDialog) {
+        val today = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
+        var fuDate by remember { mutableStateOf(customer.followUpDate.ifBlank { today }) }
+        var fuNote by remember { mutableStateOf(customer.followUpComments) }
+        AlertDialog(
+            onDismissRequest = { showFollowUpDialog = false },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            title = { Text("Set Follow-Up") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = fuDate,
+                        onValueChange = { fuDate = it },
+                        label = { Text("Follow-Up Date (YYYY-MM-DD)") },
+                        singleLine = true,
+                        colors = kbillTextFieldColors(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = fuNote,
+                        onValueChange = { fuNote = it },
+                        label = { Text("Comments / Note") },
+                        colors = kbillTextFieldColors(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    onUpdateFollowUp(fuDate, fuNote)
+                    showFollowUpDialog = false
+                }) {
+                    Text("Save")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showFollowUpDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showQrDialog) {
+        val upi = profile.upiId.trim()
+        val amountPart = if (customer.balanceAmount > 0.0) "&am=${BillingCalculator.round2(customer.balanceAmount)}" else ""
+        val payload = if (upi.isNotBlank()) {
+            "upi://pay?pa=$upi&pn=${profile.businessName.replace(" ", "%20")}$amountPart&cu=INR&tn=Cable%20Bill%20${customer.fullName.replace(" ", "%20")}"
+        } else {
+            "KBILL|ID:${customer.id}|NAME:${customer.fullName}|BAL:${BillingCalculator.round2(customer.balanceAmount)}"
+        }
+        val subtitle = if (upi.isNotBlank()) {
+            "Scan with any UPI app to pay ${profile.businessName}" +
+                if (customer.balanceAmount > 0.0) " (${BillingCalculator.formatCurrency(customer.balanceAmount, sym)})" else ""
+        } else {
+            "Customer ID #${customer.id} • ${customer.fullName} (Add UPI ID in Profile for UPI payments)"
+        }
+        QrCodeDialog(
+            title = "Payment / Customer QR",
+            subtitle = subtitle,
+            payload = payload,
+            onDismiss = { showQrDialog = false }
+        )
+    }
+}
+
+@Composable
+private fun BixSectionHeader(
+    title: String,
+    expanded: Boolean,
+    onToggle: () -> Unit
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .clickable(onClick = onToggle)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = if (expanded) "Hide" else "Show",
+                style = MaterialTheme.typography.labelMedium,
+                color = CyanPrimary
+            )
+        }
+    }
+}
+
+@Composable
+private fun DetailQuickActionTile(
+    modifier: Modifier = Modifier,
+    icon: ImageVector,
+    label: String,
+    tint: Color,
+    containerColor: Color,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = modifier.clickable(onClick = onClick),
+        color = containerColor,
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+    ) {
+        Column(
+            modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = tint,
+                modifier = Modifier.size(20.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = tint,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+private fun LazyListScope.subscriptionsTabItems(
+    detail: CustomerDetail,
+    currencySymbol: String,
+    onAdd: () -> Unit,
+    onToggle: (Long, Boolean) -> Unit,
+    onRemove: (Long) -> Unit
+) {
+    item(key = "sub_add_btn") {
+        Button(
+            onClick = onAdd,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+        ) {
+            Icon(Icons.Outlined.Add, contentDescription = null)
+            Spacer(Modifier.width(6.dp))
+            Text("Add Subscription")
+        }
+    }
+    if (detail.subscriptions.isEmpty()) {
+        item(key = "sub_empty") {
+            Text(
+                text = "No subscriptions yet. Add a Cable TV plan above.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+            )
+        }
+    } else {
+        items(detail.subscriptions, key = { "sub_${it.id}" }) { sub ->
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                modifier = Modifier.padding(horizontal = 16.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(sub.planName, style = MaterialTheme.typography.titleMedium)
+                        val rateText = BillingCalculator.formatCurrency(sub.monthlyTotal, currencySymbol)
+                        Text(
+                            text = "$rateText / mo • Start: ${sub.startDate}" +
+                                if (sub.customRate != null) " (Custom)" else "",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Switch(
+                            checked = sub.active,
+                            onCheckedChange = { onToggle(sub.id, it) }
+                        )
+                        IconButton(onClick = { onRemove(sub.id) }) {
+                            Icon(Icons.Outlined.DeleteOutline, contentDescription = "Remove", tint = RoseDue)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun LazyListScope.hardwareTabItems(
+    detail: CustomerDetail,
+    onAdd: () -> Unit,
+    onEdit: (HardwareItem) -> Unit,
+    onDelete: (Long) -> Unit
+) {
+    item(key = "hw_add_btn") {
+        Button(
+            onClick = onAdd,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+        ) {
+            Icon(Icons.Outlined.Add, contentDescription = null)
+            Spacer(Modifier.width(6.dp))
+            Text("Add STB / Hardware")
+        }
+    }
+    if (detail.hardware.isEmpty()) {
+        item(key = "hw_empty") {
+            Text(
+                text = "No Set-Top Box or VC card recorded.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+            )
+        }
+    } else {
+        items(detail.hardware, key = { "hw_${it.id}" }) { hw ->
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                modifier = Modifier.padding(horizontal = 16.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(hw.stbName.ifBlank { "Set-Top Box" }, style = MaterialTheme.typography.titleMedium)
+                            StatusPill(
+                                text = if (hw.active) "Active" else "Inactive",
+                                color = if (hw.active) EmeraldPaid else RoseDue
+                            )
+                        }
+                        if (hw.stbNo.isNotBlank()) {
+                            Spacer(Modifier.height(4.dp))
+                            Text("STB No: ${hw.stbNo}", style = MaterialTheme.typography.bodyMedium)
+                        }
+                        if (hw.cardNo.isNotBlank()) {
+                            Text("VC/Card: ${hw.cardNo}", style = MaterialTheme.typography.bodyMedium)
+                        }
+                        if (hw.macAddress.isNotBlank()) {
+                            Text(
+                                "MAC: ${hw.macAddress}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Row {
+                        IconButton(onClick = { onEdit(hw) }) {
+                            Icon(Icons.Outlined.Edit, contentDescription = "Edit STB")
+                        }
+                        IconButton(onClick = { onDelete(hw.id) }) {
+                            Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete STB", tint = RoseDue)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun LazyListScope.billsAndLedgerTabItems(
+    detail: CustomerDetail,
+    currencySymbol: String,
+    onGenerateBill: () -> Unit,
+    onAddOnBill: () -> Unit,
+    onAdjustBalance: () -> Unit,
+    onRecalculate: () -> Unit,
+    onDeleteEntry: (com.kbill.app.data.LedgerEntry) -> Unit
+) {
+    item(key = "last_bill_pay_summary") {
+        val cust = detail.customer
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+            modifier = Modifier.padding(horizontal = 16.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Last Bill", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        text = BillingCalculator.formatCurrency(cust.lastBillAmount, currencySymbol),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = cust.lastBillDate.ifBlank { "No bill yet" },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                    Text("Last Payment", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        text = BillingCalculator.formatCurrency(cust.lastPaymentAmount, currencySymbol),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = EmeraldPaid
+                    )
+                    Text(
+                        text = cust.lastPaymentTimestamp.take(10).ifBlank { "No payment yet" },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+
+    item(key = "ledger_actions") {
+        Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = onGenerateBill,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.AutoMirrored.Outlined.ReceiptLong, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Generate Bill", maxLines = 1)
+                }
+                FilledTonalButton(
+                    onClick = onAddOnBill,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurface
+                    ),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Add-On Bill", maxLines = 1)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onAdjustBalance,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Outlined.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Adjust Bal", maxLines = 1)
+                }
+                OutlinedButton(
+                    onClick = onRecalculate,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Recalculate", maxLines = 1)
+                }
+            }
+        }
+    }
+
+    if (detail.ledger.isEmpty()) {
+        item(key = "ledger_empty") {
+            Text(
+                text = "No bills or ledger entries yet.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+            )
+        }
+    } else {
+        items(detail.ledger, key = { "ledger_${it.isPayment}_${it.id}" }) { entry ->
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                modifier = Modifier.padding(horizontal = 16.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(entry.title, style = MaterialTheme.typography.titleMedium)
+                        val sub = listOfNotNull(
+                            entry.date.takeIf { it.isNotBlank() },
+                            entry.comment.takeIf { it.isNotBlank() && it != entry.title }
+                        ).joinToString(" • ")
+                        if (sub.isNotBlank()) {
+                            Text(
+                                text = sub,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    val sign = if (entry.isDebitIncreaseDue) "+" else "-"
+                    val color = if (entry.isDebitIncreaseDue) RoseDue else EmeraldPaid
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "$sign${BillingCalculator.formatCurrency(entry.amount, currencySymbol)}",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = color,
+                            fontWeight = FontWeight.Bold
+                        )
+                        IconButton(onClick = { onDeleteEntry(entry) }) {
+                            Icon(
+                                Icons.Outlined.DeleteOutline,
+                                contentDescription = "Delete entry",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun LazyListScope.paymentsTabItems(
+    detail: CustomerDetail,
+    profile: BusinessProfile,
+    onCollectPayment: () -> Unit,
+    onDeletePayment: (PaymentItem) -> Unit,
+    onShareReceipt: (PaymentItem) -> Unit
+) {
+    val sym = profile.currencySymbol
+
+    item(key = "pay_collect_btn") {
+        Button(
+            onClick = onCollectPayment,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+        ) {
+            Icon(Icons.Outlined.Payments, contentDescription = null)
+            Spacer(Modifier.width(6.dp))
+            Text("Collect Payment")
+        }
+    }
+    if (detail.payments.isEmpty()) {
+        item(key = "pay_empty") {
+            Text(
+                text = "No payments recorded yet.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+            )
+        }
+    } else {
+        items(detail.payments, key = { "pay_${it.id}" }) { pay ->
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                modifier = Modifier.padding(horizontal = 16.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "${BillingCalculator.formatCurrency(pay.paidAmount, sym)} (${pay.mode.label})",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = EmeraldPaid,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        val meta = listOfNotNull(
+                            pay.timestamp.take(16).replace('T', ' '),
+                            if (pay.discount > 0) "Disc: ${BillingCalculator.formatCurrency(pay.discount, sym)}" else null,
+                            pay.comment.takeIf { it.isNotBlank() }
+                        ).joinToString(" • ")
+                        Text(
+                            text = meta,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { onShareReceipt(pay) }) {
+                            Icon(Icons.Outlined.PictureAsPdf, contentDescription = "Share Receipt PDF")
+                        }
+                        IconButton(onClick = { onDeletePayment(pay) }) {
+                            Icon(
+                                Icons.Outlined.DeleteOutline,
+                                contentDescription = "Delete Payment",
+                                tint = RoseDue
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AddSubscriptionDialog(
+    plans: List<Plan>,
+    currencySymbol: String,
+    canChangeBillingDates: Boolean = true,
+    onDismiss: () -> Unit,
+    onSave: (productId: Long, startDate: String, customRate: Double?) -> Unit
+) {
+    val activePlans = plans.filter { it.active }.ifEmpty { plans }
+    var selectedPlan by remember { mutableStateOf(activePlans.firstOrNull()) }
+    var planDropdown by remember { mutableStateOf(false) }
+    var startDate by remember {
+        mutableStateOf(SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()))
+    }
+    var customRateText by remember { mutableStateOf("") }
+    val tfColors = kbillTextFieldColors()
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        title = { Text("Add Subscription") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (activePlans.isEmpty()) {
+                    Text("No plans available. Create a plan first in the Plans tab.")
+                } else {
+                    ExposedDropdownMenuBox(
+                        expanded = planDropdown,
+                        onExpandedChange = { planDropdown = it }
+                    ) {
+                        val p = selectedPlan
+                        OutlinedTextField(
+                            value = if (p != null) "${p.name} (${BillingCalculator.formatCurrency(p.rate, currencySymbol)})" else "",
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Cable Plan") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = planDropdown) },
+                            colors = tfColors,
+                            modifier = Modifier
+                                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                .fillMaxWidth()
+                        )
+                        ExposedDropdownMenu(
+                            expanded = planDropdown,
+                            onDismissRequest = { planDropdown = false },
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                        ) {
+                            activePlans.forEach { plan ->
+                                DropdownMenuItem(
+                                    text = { Text("${plan.name} — ${BillingCalculator.formatCurrency(plan.rate, currencySymbol)}") },
+                                    colors = MenuDefaults.itemColors(textColor = MaterialTheme.colorScheme.onSurface),
+                                    onClick = {
+                                        selectedPlan = plan
+                                        planDropdown = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = startDate,
+                        onValueChange = { if (canChangeBillingDates) startDate = it },
+                        readOnly = !canChangeBillingDates,
+                        enabled = canChangeBillingDates,
+                        label = { Text("Start / Renewal Date (YYYY-MM-DD)") },
+                        singleLine = true,
+                        colors = tfColors,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = customRateText,
+                        onValueChange = { customRateText = it },
+                        label = { Text("Custom Rate (optional)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        colors = tfColors,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            val parsedCustomRate = if (customRateText.isBlank()) null else customRateText.toDoubleOrNull()
+            val isCustomRateValid = customRateText.isBlank() || (parsedCustomRate != null && parsedCustomRate >= 0.0)
+            Button(
+                enabled = selectedPlan != null && isCustomRateValid,
+                onClick = {
+                    val p = selectedPlan ?: return@Button
+                    onSave(p.id, startDate, parsedCustomRate)
+                }
+            ) {
+                Text("Add")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
+}
+
+@Composable
+private fun HardwareDialog(
+    existing: HardwareItem?,
+    onDismiss: () -> Unit,
+    onSave: (stbName: String, stbNo: String, cardNo: String, mac: String, active: Boolean) -> Unit
+) {
+    var stbName by remember { mutableStateOf(existing?.stbName ?: "HD Set-Top Box") }
+    var stbNo by remember { mutableStateOf(existing?.stbNo ?: "") }
+    var cardNo by remember { mutableStateOf(existing?.cardNo ?: "") }
+    var mac by remember { mutableStateOf(existing?.macAddress ?: "") }
+    var active by remember { mutableStateOf(existing?.active ?: true) }
+    val tfColors = kbillTextFieldColors()
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        title = { Text(if (existing == null) "Add STB / Hardware" else "Edit STB / Hardware") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = stbName,
+                    onValueChange = { stbName = it },
+                    label = { Text("Box Model / Name") },
+                    singleLine = true,
+                    colors = tfColors,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = stbNo,
+                    onValueChange = { stbNo = it },
+                    label = { Text("STB Number") },
+                    singleLine = true,
+                    colors = tfColors,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = cardNo,
+                    onValueChange = { cardNo = it },
+                    label = { Text("VC / Smartcard Number") },
+                    singleLine = true,
+                    colors = tfColors,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = mac,
+                    onValueChange = { mac = it },
+                    label = { Text("MAC / Serial (optional)") },
+                    singleLine = true,
+                    colors = tfColors,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = active, onCheckedChange = { active = it })
+                    Text("Active", color = MaterialTheme.colorScheme.onSurface)
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onSave(stbName, stbNo, cardNo, mac, active) }) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
+}
+
+@Composable
+private fun AddOnBillDialog(
+    currencySymbol: String,
+    onDismiss: () -> Unit,
+    onSave: (amount: Double, reason: String) -> Unit
+) {
+    var amountText by remember { mutableStateOf("") }
+    var reason by remember { mutableStateOf("") }
+    val tfColors = kbillTextFieldColors()
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        title = { Text("Add-On Bill") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = amountText,
+                    onValueChange = { amountText = it },
+                    label = { Text("Amount ($currencySymbol)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    colors = tfColors,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = reason,
+                    onValueChange = { reason = it },
+                    label = { Text("Reason (e.g. Cable shift / Remote)") },
+                    singleLine = true,
+                    colors = tfColors,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            val amt = amountText.toDoubleOrNull()
+            Button(
+                enabled = amt != null && amt > 0.0,
+                onClick = { onSave(amt!!, reason) }
+            ) {
+                Text("Add Charge")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
+}
+
+@Composable
+private fun AdjustBalanceDialog(
+    currencySymbol: String,
+    onDismiss: () -> Unit,
+    onSave: (amount: Double, isAddDue: Boolean, note: String) -> Unit
+) {
+    var amountText by remember { mutableStateOf("") }
+    var isAddDue by remember { mutableStateOf(false) }
+    var note by remember { mutableStateOf("") }
+    val tfColors = kbillTextFieldColors()
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        title = { Text("Adjust Balance") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilledTonalButton(
+                        onClick = { isAddDue = false },
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = if (!isAddDue) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                            contentColor = if (!isAddDue) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                        ),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(if (!isAddDue) "✓ Deduct Due" else "Deduct Due")
+                    }
+                    FilledTonalButton(
+                        onClick = { isAddDue = true },
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = if (isAddDue) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainer,
+                            contentColor = if (isAddDue) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                        ),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(if (isAddDue) "✓ Add Due" else "Add Due")
+                    }
+                }
+                OutlinedTextField(
+                    value = amountText,
+                    onValueChange = { amountText = it },
+                    label = { Text("Amount ($currencySymbol)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    colors = tfColors,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = note,
+                    onValueChange = { note = it },
+                    label = { Text("Note / Reason") },
+                    singleLine = true,
+                    colors = tfColors,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            val amt = amountText.toDoubleOrNull()
+            Button(
+                enabled = amt != null && amt > 0.0,
+                onClick = { onSave(amt!!, isAddDue, note) }
+            ) {
+                Text("Apply")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
+}

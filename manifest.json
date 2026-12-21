@@ -1,0 +1,9 @@
+{
+  "version_name": "4.3.2",
+  "package_name": "com.merapaper.merapaper",
+  "name": "Bix42(MeraPaper)",
+  "version_code": "433",
+  "icon": "icon.png",
+  "min_sdk_version": "23",
+  "target_sdk_version": "36"
+}

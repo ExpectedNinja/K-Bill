@@ -1,0 +1,28 @@
+image: ghcr.io/cirruslabs/android-sdk:35
+
+pipelines:
+  branches:
+    main:
+      - step:
+          name: Test, Build APK & Upload to Bitbucket Downloads
+          caches:
+            - gradle
+          script:
+            - yes | sdkmanager "platforms;android-36" "build-tools;36.0.0" >/dev/null
+            - cd android
+            - chmod +x gradlew
+            - ./gradlew testDebugUnitTest assembleDebug --no-daemon
+            - cd ..
+            - ls -lh K-Bill-debug.apk latest.json
+            - |
+              if [ -n "$REPO_ACCESS_TOKEN" ]; then
+                curl -f -sS -X POST "https://api.bitbucket.org/2.0/repositories/$BITBUCKET_REPO_FULL_NAME/downloads" \
+                  -H "Authorization: Bearer $REPO_ACCESS_TOKEN" \
+                  -F files=@"K-Bill-debug.apk" \
+                  -F files=@"latest.json"
+              else
+                echo "REPO_ACCESS_TOKEN not set; skipping Bitbucket Downloads upload."
+              fi
+          artifacts:
+            - K-Bill-debug.apk
+            - latest.json
