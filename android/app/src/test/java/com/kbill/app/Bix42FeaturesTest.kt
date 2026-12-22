@@ -70,8 +70,9 @@ class Bix42FeaturesTest {
 
     @Test
     fun businessProfile_completionPercentTracksFilledFields() {
-        val minimal = BusinessProfile(businessName = "Test")
+        val minimal = BusinessProfile(businessName = "Test", upiId = "")
         assertEquals(12, minimal.completionPercent)
+        assertEquals(25, BusinessProfile(businessName = "Test").completionPercent)
 
         val full = BusinessProfile(
             businessName = "Test",

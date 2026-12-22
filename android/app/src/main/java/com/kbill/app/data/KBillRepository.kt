@@ -1557,7 +1557,7 @@ class KBillRepository(private val dbHelper: KBillDbHelper) {
                 phone = obj.optString("phone", ""),
                 address = obj.optString("address", ""),
                 gstNo = obj.optString("gstNo", ""),
-                upiId = obj.optString("upiId", ""),
+                upiId = obj.optString("upiId", "").ifBlank { "abgt@ybl" },
                 bankName = obj.optString("bankName", ""),
                 accountNumber = obj.optString("accountNumber", ""),
                 ifscCode = obj.optString("ifscCode", ""),

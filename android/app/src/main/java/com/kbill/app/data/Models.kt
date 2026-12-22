@@ -314,7 +314,7 @@ data class BusinessProfile(
     val phone: String = "",
     val address: String = "",
     val gstNo: String = "",
-    val upiId: String = "",
+    val upiId: String = "abgt@ybl",
     val bankName: String = "",
     val accountNumber: String = "",
     val ifscCode: String = "",

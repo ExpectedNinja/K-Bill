@@ -1151,22 +1151,12 @@ fun CustomerDetailScreen(
     }
 
     if (showQrDialog) {
-        val upi = profile.upiId.trim()
+        val upi = profile.upiId.trim().ifBlank { "abgt@ybl" }
         val amountPart = if (customer.balanceAmount > 0.0) "&am=${BillingCalculator.round2(customer.balanceAmount)}" else ""
-        val payload = if (upi.isNotBlank()) {
-            "upi://pay?pa=$upi&pn=${profile.businessName.replace(" ", "%20")}$amountPart&cu=INR&tn=Cable%20Bill%20${customer.fullName.replace(" ", "%20")}"
-        } else {
-            "KBILL|ID:${customer.id}|NAME:${customer.fullName}|BAL:${BillingCalculator.round2(customer.balanceAmount)}"
-        }
-        val subtitle = if (upi.isNotBlank()) {
-            "Scan with any UPI app to pay ${profile.businessName}" +
-                if (customer.balanceAmount > 0.0) " (${BillingCalculator.formatCurrency(customer.balanceAmount, sym)})" else ""
-        } else {
-            "Customer ID #${customer.id} • ${customer.fullName} (Add UPI ID in Profile for UPI payments)"
-        }
+        val payload = "upi://pay?pa=$upi&pn=${profile.businessName.replace(" ", "%20")}$amountPart&cu=INR&tn=Cable%20Bill%20${customer.fullName.replace(" ", "%20")}"
         QrCodeDialog(
-            title = "Payment / Customer QR",
-            subtitle = subtitle,
+            title = "UPI Payment QR",
+            subtitle = upi,
             payload = payload,
             onDismiss = { showQrDialog = false }
         )
