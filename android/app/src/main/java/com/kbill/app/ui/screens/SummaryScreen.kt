@@ -102,7 +102,7 @@ fun SummaryScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Local Ledger Ready • $activeRoleLabel",
+                            text = "Sync Database • $activeRoleLabel",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -119,7 +119,7 @@ fun SummaryScreen(
                     ) {
                         Icon(Icons.Outlined.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Refresh", style = MaterialTheme.typography.labelSmall)
+                        Text("Sync Now", style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
