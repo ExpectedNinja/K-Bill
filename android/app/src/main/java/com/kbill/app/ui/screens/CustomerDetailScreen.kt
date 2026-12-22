@@ -1151,13 +1151,15 @@ fun CustomerDetailScreen(
     }
 
     if (showQrDialog) {
-        val upi = profile.upiId.trim().ifBlank { "abgt@ybl" }
-        val payeeName = profile.accountHolderName.trim()
-        val pnPart = if (payeeName.isNotBlank()) "&pn=${android.net.Uri.encode(payeeName)}" else ""
-        val amountPart = if (customer.balanceAmount > 0.0) "&am=${BillingCalculator.round2(customer.balanceAmount)}" else ""
-        val tnPart = "&tn=${android.net.Uri.encode("Cable Bill - ${customer.fullName}")}"
-        val payload = "upi://pay?pa=${android.net.Uri.encode(upi)}$pnPart$amountPart&cu=INR$tnPart"
-        val label = if (payeeName.isNotBlank()) "$payeeName\n$upi" else upi
+        val upi = profile.upiId.trim().replace(" ", "").ifBlank { "abgt@ybl" }
+        val payeeName = profile.accountHolderName.trim().ifBlank { profile.businessName.trim().ifBlank { "K-Bill" } }
+        val pnPart = "&pn=${android.net.Uri.encode(payeeName)}"
+        val amountPart = if (customer.balanceAmount > 0.0) {
+            "&am=${String.format(Locale.US, "%.2f", BillingCalculator.round2(customer.balanceAmount))}"
+        } else ""
+        val tnPart = "&tn=${android.net.Uri.encode("Cable Bill ${customer.fullName}")}"
+        val payload = "upi://pay?pa=$upi$pnPart$amountPart&cu=INR$tnPart"
+        val label = if (profile.accountHolderName.isNotBlank()) "${profile.accountHolderName.trim()}\n$upi" else upi
         QrCodeDialog(
             title = "UPI Payment QR",
             subtitle = label,
