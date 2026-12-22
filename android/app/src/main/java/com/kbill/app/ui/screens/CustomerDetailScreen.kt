@@ -13,14 +13,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Chat
@@ -141,10 +144,7 @@ fun CustomerDetailScreen(
 
     var moreMenuExpanded by remember { mutableStateOf(false) }
     var showMoreSummary by remember { mutableStateOf(false) }
-    var showHardwareSection by remember { mutableStateOf(true) }
-    var showSubscriptionsSection by remember { mutableStateOf(true) }
-    var showLedgerSection by remember { mutableStateOf(true) }
-    var showPaymentsSection by remember { mutableStateOf(true) }
+    var showBalanceSheetDialog by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showShareBillChooser by remember { mutableStateOf(false) }
     var showFollowUpDialog by remember { mutableStateOf(false) }
@@ -166,10 +166,10 @@ fun CustomerDetailScreen(
             Column {
                 TopAppBar(
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        titleContentColor = MaterialTheme.colorScheme.onSurface,
-                        navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
-                        actionIconContentColor = MaterialTheme.colorScheme.onSurface
+                        containerColor = if (settings.amoledDarkMode) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.primary,
+                        titleContentColor = if (settings.amoledDarkMode) MaterialTheme.colorScheme.onSurface else Color.White,
+                        navigationIconContentColor = if (settings.amoledDarkMode) MaterialTheme.colorScheme.onSurface else Color.White,
+                        actionIconContentColor = if (settings.amoledDarkMode) MaterialTheme.colorScheme.onSurface else Color.White
                     ),
                     title = {
                         Text(
@@ -672,51 +672,228 @@ fun CustomerDetailScreen(
                 }
             }
 
-            // 3. Hardware / STB Section (rcv_setupboxNumber, rcv_cardNumber, rcv_membershipNumber)
-            item(key = "sec_hardware_header") {
-                BixSectionHeader(
-                    title = "Set-Top Box & Hardware (${detail.hardware.size})",
-                    expanded = showHardwareSection,
-                    onToggle = { showHardwareSection = !showHardwareSection }
-                )
-            }
-            if (showHardwareSection) {
-                hardwareTabItems(
-                    detail = detail,
-                    onCopy = { label, value ->
-                        IntentHelpers.copyToClipboard(context, label, value)
-                    },
-                    onAdd = {
-                        editingHardware = null
-                        showAddHardwareDialog = true
-                    },
-                    onEdit = {
-                        editingHardware = it
-                        showAddHardwareDialog = true
-                    },
-                    onDelete = onDeleteHardware
-                )
+            // 4. Unified Hardware / STB Card (rcv_setupboxNumber, rcv_cardNumber, rcv_membershipNumber)
+            item(key = "hardware_card") {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Set-Top Box & Hardware", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            TextButton(
+                                onClick = {
+                                    editingHardware = null
+                                    showAddHardwareDialog = true
+                                }
+                            ) {
+                                Text("+ Add")
+                            }
+                        }
+
+                        val stbList = detail.hardware.filter { it.stbNo.isNotBlank() }
+                        Text("Setup Box Number", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (stbList.isEmpty()) {
+                            Text("No Setup Box Number", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else {
+                            stbList.forEach { hw ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clickable { IntentHelpers.copyToClipboard(context, "STB No", hw.stbNo) }
+                                            .padding(vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = hw.stbNo + if (hw.stbName.isNotBlank()) " (${hw.stbName})" else "",
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = CyanPrimary,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                        Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy STB", tint = CyanPrimary, modifier = Modifier.size(15.dp))
+                                    }
+                                    Row {
+                                        IconButton(onClick = { editingHardware = hw; showAddHardwareDialog = true }) {
+                                            Icon(Icons.Outlined.Edit, contentDescription = "Edit STB", modifier = Modifier.size(18.dp))
+                                        }
+                                        IconButton(onClick = { onDeleteHardware(hw.id) }) {
+                                            Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete STB", tint = RoseDue, modifier = Modifier.size(18.dp))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        val cardList = detail.hardware.filter { it.cardNo.isNotBlank() }
+                        Text("Card Number", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (cardList.isEmpty()) {
+                            Text("No Card Number", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else {
+                            cardList.forEach { hw ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { IntentHelpers.copyToClipboard(context, "Card/VC No", hw.cardNo) }
+                                        .padding(vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(hw.cardNo, style = MaterialTheme.typography.bodyLarge, color = CyanPrimary, fontWeight = FontWeight.Medium)
+                                    Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy Card No", tint = CyanPrimary, modifier = Modifier.size(15.dp))
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        val memberList = detail.hardware.filter { it.membershipNo.isNotBlank() }
+                        Text("Membership Number", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (memberList.isEmpty()) {
+                            Text("No Membership Number", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else {
+                            memberList.forEach { hw ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { IntentHelpers.copyToClipboard(context, "Membership No", hw.membershipNo) }
+                                        .padding(vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(hw.membershipNo, style = MaterialTheme.typography.bodyLarge, color = CyanPrimary, fontWeight = FontWeight.Medium)
+                                    Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy Membership No", tint = CyanPrimary, modifier = Modifier.size(15.dp))
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
-            // 4. Subscriptions Section (fragment_subscription)
-            item(key = "sec_sub_header") {
-                BixSectionHeader(
-                    title = "Subscriptions (${detail.subscriptions.size})",
-                    expanded = showSubscriptionsSection,
-                    onToggle = { showSubscriptionsSection = !showSubscriptionsSection }
-                )
-            }
-            if (showSubscriptionsSection) {
-                subscriptionsTabItems(
-                    detail = detail,
-                    currencySymbol = sym,
-                    onAdd = { showAddSubDialog = true },
-                    onToggle = onToggleSubscription,
-                    onRemove = onRemoveSubscription
-                )
+            // 5. Unified Subscription Card (fragment_cable_subscription_display.xml)
+            item(key = "subscription_card") {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Subscription", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            TextButton(onClick = { showAddSubDialog = true }) {
+                                Text("+ Add")
+                            }
+                        }
+                        if (detail.subscriptions.isEmpty()) {
+                            Text(
+                                text = "No plan subscribed",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(vertical = 6.dp)
+                            )
+                        } else {
+                            detail.subscriptions.forEachIndexed { idx, sub ->
+                                if (idx > 0) {
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 4.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(sub.planName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                                        Text(
+                                            text = "${BillingCalculator.formatCurrency(sub.monthlyTotal, sym)} / mo • ${sub.startDate}" +
+                                                if (sub.customRate != null) " (Custom)" else "",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Switch(
+                                            checked = sub.active,
+                                            onCheckedChange = { onToggleSubscription(sub.id, it) }
+                                        )
+                                        IconButton(onClick = { onRemoveSubscription(sub.id) }) {
+                                            Icon(Icons.Outlined.DeleteOutline, contentDescription = "Remove", tint = RoseDue, modifier = Modifier.size(18.dp))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
-            // 5. Bix42 5-Icon Horizontal Action Card (lo_balance, lo_calculate, lo_status, lo_balance_adjust, lo_delivery_change)
+            // 6. Extra Charge Card (fragment_customer_extra_rate.xml)
+            item(key = "extra_rate_card") {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                        .clickable { showExtraChargeDialog = true }
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Extra Charge  :  ",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = BillingCalculator.formatCurrency(customer.extraCharge, sym),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Icon(Icons.Outlined.Edit, contentDescription = "Edit Extra Charge", tint = CyanPrimary, modifier = Modifier.size(16.dp))
+                    }
+                }
+            }
+
+            // 7. Bix42 5-Icon Horizontal Action Card (lo_balance, lo_calculate, lo_status, lo_balance_adjust, lo_delivery_change)
             item(key = "bix_five_icon_bar") {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
@@ -735,16 +912,16 @@ fun CustomerDetailScreen(
                         DetailQuickActionTile(
                             modifier = Modifier.weight(1f),
                             icon = Icons.Outlined.Analytics,
-                            label = "Ledger",
-                            tint = MaterialTheme.colorScheme.onSurface,
+                            label = "Balance Sheet",
+                            tint = MaterialTheme.colorScheme.tertiary,
                             containerColor = Color.Transparent,
-                            onClick = { showLedgerSection = !showLedgerSection }
+                            onClick = { showBalanceSheetDialog = true }
                         )
                         DetailQuickActionTile(
                             modifier = Modifier.weight(1f),
                             icon = Icons.Outlined.Calculate,
                             label = "Recalc",
-                            tint = MaterialTheme.colorScheme.onSurface,
+                            tint = MaterialTheme.colorScheme.tertiary,
                             containerColor = Color.Transparent,
                             onClick = onRecalculateBalance
                         )
@@ -752,7 +929,7 @@ fun CustomerDetailScreen(
                             modifier = Modifier.weight(1f),
                             icon = Icons.Outlined.EditCalendar,
                             label = "Follow-Up",
-                            tint = MaterialTheme.colorScheme.onSurface,
+                            tint = MaterialTheme.colorScheme.tertiary,
                             containerColor = Color.Transparent,
                             onClick = { showFollowUpDialog = true }
                         )
@@ -760,7 +937,7 @@ fun CustomerDetailScreen(
                             modifier = Modifier.weight(1f),
                             icon = Icons.Outlined.Tune,
                             label = "Adjust",
-                            tint = MaterialTheme.colorScheme.onSurface,
+                            tint = MaterialTheme.colorScheme.tertiary,
                             containerColor = Color.Transparent,
                             onClick = { showAdjustDialog = true }
                         )
@@ -768,103 +945,10 @@ fun CustomerDetailScreen(
                             modifier = Modifier.weight(1f),
                             icon = Icons.AutoMirrored.Outlined.ReceiptLong,
                             label = "Gen Bill",
-                            tint = CyanPrimary,
+                            tint = MaterialTheme.colorScheme.tertiary,
                             containerColor = Color.Transparent,
                             onClick = onGenerateBill
                         )
-                    }
-                }
-            }
-
-            // 6. Balance Sheet & Ledger Section (lo_balance)
-            item(key = "sec_ledger_header") {
-                BixSectionHeader(
-                    title = "Balance Sheet & Ledger (${detail.ledger.size})",
-                    expanded = showLedgerSection,
-                    onToggle = { showLedgerSection = !showLedgerSection }
-                )
-            }
-            if (showLedgerSection) {
-                billsAndLedgerTabItems(
-                    detail = detail,
-                    currencySymbol = sym,
-                    onGenerateBill = onGenerateBill,
-                    onAddOnBill = { showAddOnDialog = true },
-                    onAdjustBalance = { showAdjustDialog = true },
-                    onRecalculate = onRecalculateBalance,
-                    onDeleteEntry = { entry ->
-                        if (entry.isPayment) pendingDeletePaymentId = entry.id
-                        else pendingDeleteLedgerId = entry.id
-                    }
-                )
-            }
-
-            // 6. Payment History Section
-            item(key = "sec_payments_header") {
-                BixSectionHeader(
-                    title = "Payment History (${detail.payments.size})",
-                    expanded = showPaymentsSection,
-                    onToggle = { showPaymentsSection = !showPaymentsSection }
-                )
-            }
-            if (showPaymentsSection) {
-                paymentsTabItems(
-                    detail = detail,
-                    profile = profile,
-                    onCollectPayment = onCollectPayment,
-                    onDeletePayment = { pay -> pendingDeletePaymentId = pay.id },
-                    onPrintReceipt = onPrintThermalReceipt,
-                    onShareReceipt = { pay ->
-                        val lines = IntentHelpers.buildPaymentReceiptLines(detail.customer, pay, profile)
-                        IntentHelpers.sharePdfDocument(
-                            context = context,
-                            fileBaseName = "Receipt_${pay.id}_${detail.customer.fullName}",
-                            title = profile.businessName,
-                            lines = lines
-                        )
-                    }
-                )
-            }
-
-            // 7. Follow-up & Notes Card
-            item(key = "sec_notes") {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Follow-Up & Remarks", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                text = buildString {
-                                    if (customer.followUpDate.isNotBlank()) append("Follow-up: ${customer.followUpDate.take(10)}")
-                                    if (customer.followUpComments.isNotBlank()) {
-                                        if (isNotEmpty()) append(" • ")
-                                        append(customer.followUpComments)
-                                    }
-                                    if (customer.remark.isNotBlank()) {
-                                        if (isNotEmpty()) append("\n")
-                                        append("Remark: ${customer.remark}")
-                                    }
-                                    if (isEmpty()) append("No follow-up or remarks set")
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        TextButton(onClick = { showFollowUpDialog = true }) {
-                            Text("Edit")
-                        }
                     }
                 }
             }
@@ -1085,6 +1169,124 @@ fun CustomerDetailScreen(
             subtitle = subtitle,
             payload = payload,
             onDismiss = { showQrDialog = false }
+        )
+    }
+
+    if (showBalanceSheetDialog) {
+        AlertDialog(
+            onDismissRequest = { showBalanceSheetDialog = false },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            title = { Text("Balance Sheet & Payments") },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 440.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Payment History (${detail.payments.size})",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    if (detail.payments.isEmpty()) {
+                        Text("No payments recorded yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        detail.payments.forEach { pay ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        "${BillingCalculator.formatCurrency(pay.paidAmount, sym)} (${pay.mode.label})",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = EmeraldPaid,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        listOfNotNull(
+                                            pay.timestamp.take(16).replace('T', ' '),
+                                            if (pay.discount > 0) "Disc: ${BillingCalculator.formatCurrency(pay.discount, sym)}" else null,
+                                            pay.comment.takeIf { it.isNotBlank() }
+                                        ).joinToString(" • "),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Row {
+                                    IconButton(onClick = { onPrintThermalReceipt(pay) }) {
+                                        Icon(Icons.Outlined.Print, contentDescription = "Print", tint = CyanPrimary, modifier = Modifier.size(18.dp))
+                                    }
+                                    IconButton(onClick = {
+                                        val lines = IntentHelpers.buildPaymentReceiptLines(customer, pay, profile)
+                                        IntentHelpers.sharePdfDocument(
+                                            context = context,
+                                            fileBaseName = "Receipt_${pay.id}_${customer.fullName}",
+                                            title = profile.businessName,
+                                            lines = lines
+                                        )
+                                    }) {
+                                        Icon(Icons.Outlined.PictureAsPdf, contentDescription = "PDF", modifier = Modifier.size(18.dp))
+                                    }
+                                    IconButton(onClick = { pendingDeletePaymentId = pay.id }) {
+                                        Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete", tint = RoseDue, modifier = Modifier.size(18.dp))
+                                    }
+                                }
+                            }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                        }
+                    }
+
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Bills & Ledger (${detail.ledger.size})",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    if (detail.ledger.isEmpty()) {
+                        Text("No bills or ledger entries yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        detail.ledger.forEach { entry ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(entry.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                                    Text(
+                                        listOfNotNull(entry.date.take(10), entry.comment.takeIf { it.isNotBlank() }).joinToString(" • "),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = (if (entry.isDebitIncreaseDue) "+" else "-") + BillingCalculator.formatCurrency(entry.amount, sym),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = if (entry.isDebitIncreaseDue) RoseDue else EmeraldPaid,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    IconButton(onClick = {
+                                        if (entry.isPayment) pendingDeletePaymentId = entry.id else pendingDeleteLedgerId = entry.id
+                                    }) {
+                                        Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete", tint = RoseDue, modifier = Modifier.size(18.dp))
+                                    }
+                                }
+                            }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showBalanceSheetDialog = false }) { Text("Close") }
+            }
         )
     }
 

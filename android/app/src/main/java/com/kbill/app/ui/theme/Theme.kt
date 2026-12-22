@@ -5,6 +5,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -42,6 +43,38 @@ private val KBillDarkColorScheme = darkColorScheme(
     onError = Color(0xFF4C0519),
     errorContainer = RoseContainer,
     onErrorContainer = OnRoseContainer
+)
+
+private val Bix42LightColorScheme = lightColorScheme(
+    primary = BixNavy,
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFD6E4EC),
+    onPrimaryContainer = BixNavy,
+    secondary = BixOrange,
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFFFE7CC),
+    onSecondaryContainer = Color(0xFF4A2800),
+    tertiary = BixOrange,
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFFFE7CC),
+    onTertiaryContainer = Color(0xFF4A2800),
+    background = BixWarmBg,
+    onBackground = BixTextBlack,
+    surface = Color.White,
+    onSurface = BixTextBlack,
+    surfaceVariant = Color(0xFFF7F4F2),
+    onSurfaceVariant = BixTextGrey,
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color.White,
+    surfaceContainer = Color.White,
+    surfaceContainerHigh = Color(0xFFF8F6F4),
+    surfaceContainerHighest = Color(0xFFEAE5E2),
+    outline = Color(0xFF8A8582),
+    outlineVariant = BixWarmGrey,
+    error = BixDarkRed,
+    onError = Color.White,
+    errorContainer = Color(0xFFFFDAD6),
+    onErrorContainer = Color(0xFF410002)
 )
 
 private val KBillTypography = Typography(
@@ -108,14 +141,15 @@ private val KBillTypography = Typography(
 
 @Composable
 fun KBillTheme(
+    amoledDark: Boolean = false,
     dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
-    val colorScheme = if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        dynamicDarkColorScheme(context)
-    } else {
-        KBillDarkColorScheme
+    val colorScheme = when {
+        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> dynamicDarkColorScheme(context)
+        amoledDark -> KBillDarkColorScheme
+        else -> Bix42LightColorScheme
     }
 
     MaterialTheme(

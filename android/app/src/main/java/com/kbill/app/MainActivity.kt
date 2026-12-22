@@ -8,7 +8,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.kbill.app.ui.screens.MainShell
 import com.kbill.app.ui.theme.KBillTheme
@@ -22,12 +24,13 @@ class MainActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
         setContent {
-            KBillTheme {
+            val vm: KBillViewModel = viewModel()
+            val uiState by vm.uiState.collectAsStateWithLifecycle()
+            KBillTheme(amoledDark = uiState.appSettings.amoledDarkMode) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    val vm: KBillViewModel = viewModel()
                     MainShell(viewModel = vm)
                 }
             }

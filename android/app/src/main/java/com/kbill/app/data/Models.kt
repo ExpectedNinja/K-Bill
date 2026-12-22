@@ -346,7 +346,8 @@ data class AppSettings(
     val reminderTemplate: String = "Dear {name}, your Cable TV due is {currency}{due}. Please pay at the earliest. - {business}",
     val appLockEnabled: Boolean = false,
     val appLockPin: String = "",
-    val languageCode: String = "en"
+    val languageCode: String = "en",
+    val amoledDarkMode: Boolean = false
 )
 
 data class PlanSubscriberRow(
