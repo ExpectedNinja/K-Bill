@@ -1,11 +1,10 @@
 package com.kbill.app.util
 
-import android.app.DownloadManager
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.os.Environment
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -225,17 +224,11 @@ object AppUpdater {
             }
         }
 
-    fun enqueueSystemDownload(context: Context, apkUrl: String, versionName: String): Result<Long> =
+    fun openUpdateInBrowser(context: Context, apkUrl: String): Result<Unit> =
         runCatching {
-            val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-            val fileName = "K-Bill-v$versionName.apk"
-            val req = DownloadManager.Request(Uri.parse(apkUrl)).apply {
-                setTitle("K-Bill Update v$versionName")
-                setDescription("Tap notification when finished to install")
-                setMimeType("application/vnd.android.package-archive")
-                setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            dm.enqueue(req)
+            context.startActivity(intent)
         }
 }

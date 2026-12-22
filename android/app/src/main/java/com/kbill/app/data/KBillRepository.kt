@@ -2823,7 +2823,7 @@ class KBillRepository(private val dbHelper: KBillDbHelper) {
         return try {
             val obj = JSONObject(raw)
             CloudSyncConfig(
-                workerUrl = obj.optString("workerUrl", ""),
+                workerUrl = obj.optString("workerUrl", "").ifBlank { DEFAULT_WORKER_URL },
                 authToken = obj.optString("authToken", ""),
                 userEmail = obj.optString("userEmail", ""),
                 businessName = obj.optString("businessName", ""),

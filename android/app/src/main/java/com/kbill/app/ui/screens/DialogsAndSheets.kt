@@ -1976,16 +1976,16 @@ fun AppUpdateDialog(
             if (info != null && info.available) {
                 Button(
                     onClick = {
-                        AppUpdater.enqueueSystemDownload(context, info.apkUrl, info.versionName)
+                        AppUpdater.openUpdateInBrowser(context, info.apkUrl)
                             .onSuccess {
-                                statusMessage = "Downloading in Android notification bar. Tap it when done to install."
+                                onDismiss()
                             }
                             .onFailure {
-                                errorMessage = it.message ?: "Download failed"
+                                errorMessage = it.message ?: "Unable to open browser"
                             }
                     }
                 ) {
-                    Text("Download Update")
+                    Text("Download in Browser")
                 }
             } else {
                 Button(

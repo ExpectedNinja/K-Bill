@@ -383,8 +383,10 @@ data class CollectionSummaryData(
     val recentPayments: List<CollectionPaymentRow> = emptyList()
 )
 
+const val DEFAULT_WORKER_URL = "https://k-bill-sync.netrunnergames.workers.dev"
+
 data class CloudSyncConfig(
-    val workerUrl: String = "",
+    val workerUrl: String = DEFAULT_WORKER_URL,
     val authToken: String = "",
     val userEmail: String = "",
     val businessName: String = "",
