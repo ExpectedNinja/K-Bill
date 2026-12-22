@@ -1,6 +1,7 @@
 package com.kbill.app.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -402,20 +403,18 @@ fun MainShell(viewModel: KBillViewModel) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 18.dp),
+                            .background(MaterialTheme.colorScheme.surfaceContainer)
+                            .padding(horizontal = 18.dp, vertical = 18.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Row(
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            InitialsAvatar(
-                                name = state.businessProfile.businessName,
-                                size = 48.dp
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                                 Text(
-                                    text = state.businessProfile.businessName,
+                                    text = state.businessProfile.businessName.uppercase(),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
@@ -429,9 +428,13 @@ fun MainShell(viewModel: KBillViewModel) {
                                     )
                                 }
                             }
+                            InitialsAvatar(
+                                name = state.businessProfile.businessName,
+                                size = 50.dp
+                            )
                         }
                         StatusPill(
-                            text = "Role: ${state.activeRoleLabel}",
+                            text = state.activeRoleLabel,
                             color = MaterialTheme.colorScheme.primary
                         )
                     }

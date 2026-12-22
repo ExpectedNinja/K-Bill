@@ -2,6 +2,7 @@ package com.kbill.app.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +26,8 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Analytics
+import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -499,126 +502,136 @@ fun CustomerDetailScreen(
                 }
             }
 
-            // 2. Bix42 Outstanding Balance Card (fcd_tv_balance_amt, fcd_bt_record_payment, showMore -> moreView)
+            // 3. Bix42 Outstanding Balance Card (fcd_tv_balance_amt, fcd_bt_record_payment, showMore -> moreView)
             item(key = "balance_summary_card") {
                 val lastPayment = detail.payments.firstOrNull()
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(10.dp),
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
+                        .padding(horizontal = 12.dp)
                 ) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column {
-                                val balanceLabel = when {
-                                    customer.balanceAmount > 0.0 -> "OUTSTANDING BALANCE"
-                                    customer.balanceAmount < 0.0 -> "ADVANCE CREDIT"
-                                    else -> "OUTSTANDING BALANCE"
-                                }
-                                val balanceDisplay = when {
-                                    customer.balanceAmount > 0.0 -> BillingCalculator.formatCurrency(customer.balanceAmount, sym)
-                                    customer.balanceAmount < 0.0 -> "-${BillingCalculator.formatCurrency(-customer.balanceAmount, sym)} (Adv)"
-                                    else -> BillingCalculator.formatCurrency(0.0, sym)
-                                }
-                                Text(
-                                    text = balanceLabel,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    text = balanceDisplay,
-                                    style = MaterialTheme.typography.headlineMedium,
-                                    color = if (customer.balanceAmount > 0.0) RoseDue else EmeraldPaid,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                            if (customer.dueDate.isNotBlank()) {
-                                Surface(
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    shape = RoundedCornerShape(10.dp),
-                                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
-                                ) {
-                                    Text(
-                                        text = "Due: ${customer.dueDate}",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                    )
-                                }
-                            }
+                        Text(
+                            text = if (customer.balanceAmount < 0.0) "Advance Credit" else "Outstanding Balance",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        val balanceDisplay = when {
+                            customer.balanceAmount > 0.0 -> BillingCalculator.formatCurrency(customer.balanceAmount, sym)
+                            customer.balanceAmount < 0.0 -> "-${BillingCalculator.formatCurrency(-customer.balanceAmount, sym)}"
+                            else -> BillingCalculator.formatCurrency(0.0, sym)
+                        }
+                        Text(
+                            text = balanceDisplay,
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = if (customer.balanceAmount > 0.0) RoseDue else EmeraldPaid,
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (customer.dueDate.isNotBlank()) {
+                            Text(
+                                text = "Due Date : ${customer.dueDate}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
 
-                        // Bix42 Record Payment CTA (fcd_bt_record_payment)
+                        Spacer(Modifier.height(4.dp))
                         Button(
                             onClick = onCollectPayment,
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth()
+                            shape = RoundedCornerShape(24.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp)
                         ) {
                             Icon(Icons.Outlined.Payments, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Record Payment", fontWeight = FontWeight.SemiBold)
+                            Text("Record Payment", fontWeight = FontWeight.Bold)
                         }
 
-                        // Bix42 showMore / moreView toggle
-                        TextButton(
-                            onClick = { showMoreSummary = !showMoreSummary },
-                            modifier = Modifier.align(Alignment.CenterHorizontally)
-                        ) {
-                            Text(if (showMoreSummary) "Show Less" else "Show More (Last Bill / Payment / Billing)")
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = if (showMoreSummary) "Show Less" else "Show More",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = CyanPrimary,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .align(Alignment.CenterEnd)
+                                    .clickable { showMoreSummary = !showMoreSummary }
+                                    .padding(horizontal = 6.dp, vertical = 4.dp)
+                            )
                         }
 
                         if (showMoreSummary) {
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("Last Bill", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text("Last Bill Amount", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Text(
                                         text = if (customer.lastBillAmount > 0.0) BillingCalculator.formatCurrency(customer.lastBillAmount, sym) else "—",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.SemiBold
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold
                                     )
                                     if (customer.lastBillDate.isNotBlank()) {
                                         Text(customer.lastBillDate.take(10), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("Last Payment", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Box(
+                                    modifier = Modifier
+                                        .width(1.dp)
+                                        .height(48.dp)
+                                        .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                                )
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text("Last Payment", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Text(
                                         text = if (lastPayment != null) BillingCalculator.formatCurrency(lastPayment.paidAmount, sym) else "—",
-                                        style = MaterialTheme.typography.titleSmall,
+                                        style = MaterialTheme.typography.titleMedium,
                                         color = EmeraldPaid,
-                                        fontWeight = FontWeight.SemiBold
+                                        fontWeight = FontWeight.Bold
                                     )
                                     if (lastPayment != null) {
                                         Text(lastPayment.timestamp.take(10), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("Monthly / Deposit", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    val subTotal = detail.subscriptions.filter { it.active }.sumOf { it.monthlyTotal }
-                                    Text(
-                                        text = BillingCalculator.formatCurrency(subTotal, sym),
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = CyanPrimary,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                    if (customer.securityDeposit > 0.0) {
-                                        Text("Dep: ${BillingCalculator.formatCurrency(customer.securityDeposit, sym)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
+                            }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                            val subTotal = detail.subscriptions.filter { it.active }.sumOf { it.monthlyTotal }
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                                modifier = Modifier.padding(vertical = 4.dp)
+                            ) {
+                                Text("Unbilled / Monthly Plan Total", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    text = BillingCalculator.formatCurrency(subTotal + customer.extraCharge, sym),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = CyanPrimary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                if (customer.securityDeposit > 0.0) {
+                                    Text("Security Deposit: ${BillingCalculator.formatCurrency(customer.securityDeposit, sym)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                             Row(
@@ -703,7 +716,67 @@ fun CustomerDetailScreen(
                 )
             }
 
-            // 5. Balance Sheet & Ledger Section (lo_balance, lo_calculate, lo_balance_adjust)
+            // 5. Bix42 5-Icon Horizontal Action Card (lo_balance, lo_calculate, lo_status, lo_balance_adjust, lo_delivery_change)
+            item(key = "bix_five_icon_bar") {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 6.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        DetailQuickActionTile(
+                            modifier = Modifier.weight(1f),
+                            icon = Icons.Outlined.Analytics,
+                            label = "Ledger",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            containerColor = Color.Transparent,
+                            onClick = { showLedgerSection = !showLedgerSection }
+                        )
+                        DetailQuickActionTile(
+                            modifier = Modifier.weight(1f),
+                            icon = Icons.Outlined.Calculate,
+                            label = "Recalc",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            containerColor = Color.Transparent,
+                            onClick = onRecalculateBalance
+                        )
+                        DetailQuickActionTile(
+                            modifier = Modifier.weight(1f),
+                            icon = Icons.Outlined.EditCalendar,
+                            label = "Follow-Up",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            containerColor = Color.Transparent,
+                            onClick = { showFollowUpDialog = true }
+                        )
+                        DetailQuickActionTile(
+                            modifier = Modifier.weight(1f),
+                            icon = Icons.Outlined.Tune,
+                            label = "Adjust",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            containerColor = Color.Transparent,
+                            onClick = { showAdjustDialog = true }
+                        )
+                        DetailQuickActionTile(
+                            modifier = Modifier.weight(1f),
+                            icon = Icons.AutoMirrored.Outlined.ReceiptLong,
+                            label = "Gen Bill",
+                            tint = CyanPrimary,
+                            containerColor = Color.Transparent,
+                            onClick = onGenerateBill
+                        )
+                    }
+                }
+            }
+
+            // 6. Balance Sheet & Ledger Section (lo_balance)
             item(key = "sec_ledger_header") {
                 BixSectionHeader(
                     title = "Balance Sheet & Ledger (${detail.ledger.size})",
@@ -1147,30 +1220,26 @@ private fun DetailQuickActionTile(
     containerColor: Color,
     onClick: () -> Unit
 ) {
-    Surface(
-        modifier = modifier.clickable(onClick = onClick),
-        color = containerColor,
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+    Column(
+        modifier = modifier
+            .clickable(onClick = onClick)
+            .padding(vertical = 6.dp, horizontal = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = tint,
-                modifier = Modifier.size(20.dp)
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = tint,
-                maxLines = 1
-            )
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = tint,
+            modifier = Modifier.size(26.dp)
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

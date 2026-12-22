@@ -1,17 +1,14 @@
 package com.kbill.app.util
 
+import android.app.DownloadManager
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.provider.Settings
-import androidx.core.content.FileProvider
+import android.os.Environment
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.io.File
-import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.text.SimpleDateFormat
@@ -163,7 +160,6 @@ object AppUpdater {
                 }
                 conn.disconnect()
 
-                // Fallback: GitHub Releases API
                 val apiUrl = "https://api.github.com/repos/$GITHUB_OWNER/$GITHUB_REPO/releases/latest"
                 val apiConn = openWithRedirects(apiUrl, 8000, 8000)
                 val apiCode = apiConn.responseCode
@@ -229,60 +225,17 @@ object AppUpdater {
             }
         }
 
-    suspend fun downloadAndInstallApk(
-        context: Context,
-        apkUrl: String,
-        onProgress: (Int) -> Unit
-    ): Result<Unit> = withContext(Dispatchers.IO) {
+    fun enqueueSystemDownload(context: Context, apkUrl: String, versionName: String): Result<Long> =
         runCatching {
-            val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
-            val apkFile = File(updatesDir, "K-Bill-update.apk")
-            val conn = openWithRedirects(apkUrl, 12000, 45000)
-            val code = conn.responseCode
-            if (code !in 200..299) {
-                conn.disconnect()
-                throw IllegalStateException("APK download failed (HTTP $code)")
+            val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            val fileName = "K-Bill-v$versionName.apk"
+            val req = DownloadManager.Request(Uri.parse(apkUrl)).apply {
+                setTitle("K-Bill Update v$versionName")
+                setDescription("Tap notification when finished to install")
+                setMimeType("application/vnd.android.package-archive")
+                setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
             }
-            val totalBytes = conn.contentLengthLong.coerceAtLeast(1L)
-            var downloaded = 0L
-            conn.inputStream.use { input ->
-                FileOutputStream(apkFile).use { output ->
-                    val buf = ByteArray(16 * 1024)
-                    while (true) {
-                        val read = input.read(buf)
-                        if (read <= 0) break
-                        output.write(buf, 0, read)
-                        downloaded += read
-                        val pct = ((downloaded * 100L) / totalBytes).toInt().coerceIn(0, 100)
-                        onProgress(pct)
-                    }
-                }
-            }
-            conn.disconnect()
-
-            withContext(Dispatchers.Main) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-                    !context.packageManager.canRequestPackageInstalls()
-                ) {
-                    val permIntent = Intent(
-                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                        Uri.parse("package:${context.packageName}")
-                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    context.startActivity(permIntent)
-                    throw IllegalStateException("Allow 'Install unknown apps' for K-Bill, then tap Download & Install again.")
-                }
-
-                val contentUri = FileProvider.getUriForFile(
-                    context,
-                    "${context.packageName}.fileprovider",
-                    apkFile
-                )
-                val installIntent = Intent(Intent.ACTION_VIEW).apply {
-                    setDataAndType(contentUri, "application/vnd.android.package-archive")
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                context.startActivity(installIntent)
-            }
+            dm.enqueue(req)
         }
-    }
 }
