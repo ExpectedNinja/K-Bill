@@ -24,13 +24,12 @@ class MainActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
         setContent {
-            val vm: KBillViewModel = viewModel()
-            val uiState by vm.uiState.collectAsStateWithLifecycle()
-            KBillTheme(amoledDark = uiState.appSettings.amoledDarkMode) {
+            KBillTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
+                    val vm: KBillViewModel = viewModel()
                     MainShell(viewModel = vm)
                 }
             }

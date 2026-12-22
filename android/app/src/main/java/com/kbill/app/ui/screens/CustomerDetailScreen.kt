@@ -166,10 +166,10 @@ fun CustomerDetailScreen(
             Column {
                 TopAppBar(
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = if (settings.amoledDarkMode) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.primary,
-                        titleContentColor = if (settings.amoledDarkMode) MaterialTheme.colorScheme.onSurface else Color.White,
-                        navigationIconContentColor = if (settings.amoledDarkMode) MaterialTheme.colorScheme.onSurface else Color.White,
-                        actionIconContentColor = if (settings.amoledDarkMode) MaterialTheme.colorScheme.onSurface else Color.White
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        titleContentColor = Color.White,
+                        navigationIconContentColor = Color.White,
+                        actionIconContentColor = Color.White
                     ),
                     title = {
                         Text(

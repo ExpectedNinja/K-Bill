@@ -1814,7 +1814,6 @@ fun SettingsDialog(
     var appLockEnabled by remember { mutableStateOf(settings.appLockEnabled) }
     var appLockPin by remember { mutableStateOf(settings.appLockPin) }
     var languageCode by remember { mutableStateOf(settings.languageCode) }
-    var amoledDarkMode by remember { mutableStateOf(settings.amoledDarkMode) }
     val tfColors = kbillTextFieldColors()
 
     AlertDialog(
@@ -1891,17 +1890,6 @@ fun SettingsDialog(
                         )
                     }
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("AMOLED Dark Theme", color = MaterialTheme.colorScheme.onSurface)
-                        Text("Off = Classic Bix42 (#072534 Navy / White)", style = MaterialTheme.typography.labelSmall)
-                    }
-                    Switch(checked = amoledDarkMode, onCheckedChange = { amoledDarkMode = it })
-                }
             }
         },
         confirmButton = {
@@ -1915,8 +1903,7 @@ fun SettingsDialog(
                             reminderTemplate = template,
                             appLockEnabled = appLockEnabled,
                             appLockPin = appLockPin.trim(),
-                            languageCode = languageCode,
-                            amoledDarkMode = amoledDarkMode
+                            languageCode = languageCode
                         )
                     )
                 }

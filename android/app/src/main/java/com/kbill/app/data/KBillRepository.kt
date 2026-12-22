@@ -1600,8 +1600,7 @@ class KBillRepository(private val dbHelper: KBillDbHelper) {
                 ),
                 appLockEnabled = obj.optBoolean("appLockEnabled", false),
                 appLockPin = obj.optString("appLockPin", ""),
-                languageCode = obj.optString("languageCode", "en"),
-                amoledDarkMode = obj.optBoolean("amoledDarkMode", false)
+                languageCode = obj.optString("languageCode", "en")
             )
         } catch (_: Exception) {
             AppSettings()
@@ -1616,7 +1615,6 @@ class KBillRepository(private val dbHelper: KBillDbHelper) {
             put("appLockEnabled", settings.appLockEnabled)
             put("appLockPin", settings.appLockPin.trim())
             put("languageCode", settings.languageCode.ifBlank { "en" })
-            put("amoledDarkMode", settings.amoledDarkMode)
         }
         setSetting(dbHelper.writableDatabase, "app_settings", obj.toString())
     }

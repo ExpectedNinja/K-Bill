@@ -499,10 +499,10 @@ fun MainShell(viewModel: KBillViewModel) {
                     Column {
                         CenterAlignedTopAppBar(
                             colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                                containerColor = if (state.appSettings.amoledDarkMode) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.primary,
-                                titleContentColor = if (state.appSettings.amoledDarkMode) MaterialTheme.colorScheme.onSurface else Color.White,
-                                navigationIconContentColor = if (state.appSettings.amoledDarkMode) MaterialTheme.colorScheme.onSurface else Color.White,
-                                actionIconContentColor = if (state.appSettings.amoledDarkMode) MaterialTheme.colorScheme.onSurface else Color.White
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                titleContentColor = Color.White,
+                                navigationIconContentColor = Color.White,
+                                actionIconContentColor = Color.White
                             ),
                             title = {
                                 val title = if (currentTab == BottomTab.SUMMARY) {
@@ -627,26 +627,16 @@ fun MainShell(viewModel: KBillViewModel) {
                             thickness = 0.75.dp
                         )
                         NavigationBar(
-                            containerColor = if (state.appSettings.amoledDarkMode) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.primary,
+                            containerColor = MaterialTheme.colorScheme.primary,
                             tonalElevation = 0.dp
                         ) {
-                            val navItemColors = if (state.appSettings.amoledDarkMode) {
-                                NavigationBarItemDefaults.colors(
-                                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            } else {
-                                NavigationBarItemDefaults.colors(
-                                    selectedIconColor = MaterialTheme.colorScheme.tertiary,
-                                    selectedTextColor = MaterialTheme.colorScheme.tertiary,
-                                    indicatorColor = Color.White.copy(alpha = 0.14f),
-                                    unselectedIconColor = Color.White.copy(alpha = 0.78f),
-                                    unselectedTextColor = Color.White.copy(alpha = 0.78f)
-                                )
-                            }
+                            val navItemColors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.tertiary,
+                                selectedTextColor = MaterialTheme.colorScheme.tertiary,
+                                indicatorColor = Color.White.copy(alpha = 0.14f),
+                                unselectedIconColor = Color.White.copy(alpha = 0.78f),
+                                unselectedTextColor = Color.White.copy(alpha = 0.78f)
+                            )
                             BottomTab.entries.forEach { tab ->
                                 val tabLabel = when (tab) {
                                     BottomTab.PLANS -> str.tabPlan
