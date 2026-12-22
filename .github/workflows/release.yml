@@ -52,11 +52,19 @@ jobs:
           chmod +x gradlew
           ./gradlew ${{ steps.signing.outputs.task }} -x lintVitalAnalyzeRelease --no-daemon
 
+      - name: Read Version Metadata
+        id: ver
+        run: |
+          VNAME=$(grep -m1 'versionName' android/app/build.gradle.kts | sed -E 's/.*"([^"]+)".*/\1/')
+          VCODE=$(grep -m1 'versionCode' android/app/build.gradle.kts | sed -E 's/.*=\s*([0-9]+).*/\1/')
+          echo "name=$VNAME" >> "$GITHUB_OUTPUT"
+          echo "code=$VCODE" >> "$GITHUB_OUTPUT"
+
       - name: Publish to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: latest
-          name: K-Bill Latest
+          tag_name: v${{ steps.ver.outputs.name }}-b${{ steps.ver.outputs.code }}
+          name: K-Bill v${{ steps.ver.outputs.name }} (${{ steps.ver.outputs.code }})
           make_latest: true
           files: |
             ${{ steps.signing.outputs.apk }}
