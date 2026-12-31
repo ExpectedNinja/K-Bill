@@ -1923,6 +1923,8 @@ fun AppUpdateDialog(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var isChecking by remember { mutableStateOf(false) }
+    var isDownloading by remember { mutableStateOf(false) }
+    var downloadProgress by remember { mutableStateOf(0) }
     var updateInfo by remember(preloadedUpdate) { mutableStateOf(preloadedUpdate) }
     var statusMessage by remember(preloadedUpdate) {
         mutableStateOf(
@@ -1969,23 +1971,47 @@ fun AppUpdateDialog(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
+                if (isDownloading) {
+                    androidx.compose.material3.LinearProgressIndicator(
+                        progress = { (downloadProgress / 100f).coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text(
+                        "Downloading update... $downloadProgress%",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = CyanPrimary
+                    )
+                }
             }
         },
         confirmButton = {
             val info = updateInfo
             if (info != null && info.available) {
                 Button(
+                    enabled = !isDownloading,
                     onClick = {
-                        AppUpdater.openUpdateInBrowser(context, info.apkUrl)
-                            .onSuccess {
-                                onDismiss()
+                        scope.launch {
+                            isDownloading = true
+                            downloadProgress = 0
+                            errorMessage = null
+                            statusMessage = null
+                            val res = AppUpdater.downloadAndInstallApk(
+                                context = context,
+                                apkUrl = info.apkUrl,
+                                expectedSize = info.fileSize
+                            ) { pct ->
+                                downloadProgress = pct
                             }
-                            .onFailure {
-                                errorMessage = it.message ?: "Unable to open browser"
+                            isDownloading = false
+                            res.onSuccess {
+                                statusMessage = "Starting installer..."
+                            }.onFailure {
+                                errorMessage = it.message ?: "Update failed"
                             }
+                        }
                     }
                 ) {
-                    Text("Download in Browser")
+                    Text(if (isDownloading) "Downloading..." else "Download & Install")
                 }
             } else {
                 Button(
